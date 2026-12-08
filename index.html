@@ -467,7 +467,7 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
     <div class="card-eyebrow">Total Shared Expenses</div>
     <div class="hero-total" id="total" data-raw="0">฿0</div>
     <div class="hero-inr" id="inr">₹0 estimated</div>
-    <div class="hero-rate">🇹🇭 Fixed rate: ฿1 = ₹<span id="rateDisplay">2.81</span></div>
+    <div class="hero-rate" id="heroRate">🇹🇭 Fixed rate: ฿1 = ₹<span id="rateDisplay">2.81</span></div>
     <div class="status-pill"><span class="live-dot"></span><span id="status">Connecting…</span></div>
 
     <div class="tiles-grid">
@@ -654,6 +654,7 @@ let currentTripId   = null;
 let currentTripName = '';
 let viewingTripId   = null; // admin is browsing an archived trip
 let viewingArchive  = false;
+let tripCurrency    = 'THB'; // 'THB' or 'INR' — loaded from active trip
 
 /* ── Position-based color palette (supports up to 5 friends) ── */
 const PCLASSES = ['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9'];
@@ -675,8 +676,18 @@ let isAdmin   = false;
 const el   = id => document.getElementById(id);
 const safe = s  => String(s).replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money    = n => "฿" + Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
-const moneyINR = n => "₹" + Math.round(Number(n)*2.81).toLocaleString("en-IN");
+/* money() adapts to the trip's base currency automatically */
+function money(n){
+  if(tripCurrency==='INR') return '₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+  return '฿'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+}
+/* moneyINR always returns ₹ (used for THB→INR conversion display) */
+const moneyINR = n => '₹'+Math.round(Number(n)*2.81).toLocaleString('en-IN');
+/* moneyAlt returns secondary currency line, empty for INR trips */
+function moneyAlt(n){
+  if(tripCurrency==='INR') return '';
+  return '≈ '+moneyINR(n);
+}
 
 const CAT_ICON  = {"Food & Drinks":"🍜","Accommodation":"🏨","Transport":"🚕","Activities & Nightlife":"🎉","Shopping":"🛍️","Flights":"✈️","Health & Essentials":"💊","Other":"📦"};
 const CAT_COLOR = {"Food & Drinks":"#f59e0b","Accommodation":"#a78bfa","Transport":"#22d3ee","Activities & Nightlife":"#ec4899","Shopping":"#34d399","Flights":"#60a5fa","Health & Essentials":"#fb7185","Other":"#64748b"};
@@ -772,6 +783,14 @@ function updateUIForTrip(trip){
   // Validate selectedPerson is still in friends
   if(!tf.includes(selectedPerson)){ selectedPerson = tf[0]||''; localStorage.setItem('thaiTrip_selectedPerson',selectedPerson); }
 
+  // Set form currency default and show/hide THB-specific UI
+  const curSelect = el('currency');
+  if(curSelect) curSelect.value = tripCurrency;
+  const heroRate = el('heroRate');
+  if(heroRate) heroRate.style.display = tripCurrency==='INR' ? 'none' : '';
+  const inrEl = el('inr');
+  if(inrEl)  inrEl.style.display = tripCurrency==='INR' ? 'none' : '';
+
   // Add form visibility
   updateAddGuard();
 }
@@ -802,6 +821,7 @@ async function loadActiveTrip(){
   currentTripId   = data.id;
   currentTripName = data.name;
   friends         = data.friends || [];
+  tripCurrency    = data.base_currency || 'THB';
   viewingTripId   = null;
   viewingArchive  = false;
 
@@ -880,6 +900,8 @@ async function viewArchivedTrip(tripId){
   el('archiveBanner').classList.add('show');
   el('archiveTripName').textContent = data.name;
 
+  // Set base currency for archived trip
+  tripCurrency = data.base_currency || 'THB';
   friends = data.friends;
   updateUIForTrip(data);
   updateAddGuard();
@@ -963,7 +985,7 @@ function updateSplitPreview(){
   if(!amtVal||amtVal<=0||!checked.length){ preview.style.display='none'; return; }
   const amtTHB  = cur==='INR' ? amtVal/2.81 : amtVal;
   const perHead = amtTHB / checked.length;
-  el('spMain').textContent = `Each pays ${money(perHead)}  (≈ ${moneyINR(perHead)})`;
+  el('spMain').textContent = `Each pays ${money(perHead)}${tripCurrency!=='INR'?'  (≈ '+moneyINR(perHead)+')':''}`;
   el('spSub').textContent  = checked.length<3 ? `${checked.map(c=>c.value).join(' & ')} · ${checked.length}-way split` : '3-way equal split';
   preview.style.display='block';
 }
@@ -1001,6 +1023,15 @@ function render(){
   const total = expenses.reduce((s,e)=>s+Number(e.amount),0);
   countUp(el('total'),total);
   el('rateDisplay').textContent='2.81';
+  // Show INR secondary line only for THB trips
+  if(tripCurrency==='INR'){
+    el('inr').style.display='none';
+    el('heroRate').style.display='none';
+  } else {
+    el('inr').style.display='';
+    el('heroRate').style.display='';
+    el('inr').textContent='₹'+Math.round(total*2.81).toLocaleString('en-IN')+' estimated';
+  }
   el('inr').textContent='₹'+Math.round(total*2.81).toLocaleString('en-IN')+' estimated';
   el('entryCount').textContent=expenses.length;
   if(el('headerMiniVal')) el('headerMiniVal').textContent=money(total);
@@ -1036,8 +1067,18 @@ function render(){
         const split=Array.isArray(e.split_between)?e.split_between:[];
         const delBtn=isAdmin&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕ Delete</button>`:'';
         let amtLine,subLine;
-        if(e.currency==='INR'&&e.original_amount!=null){ amtLine=`₹${Number(e.original_amount).toLocaleString('en-IN',{maximumFractionDigits:2})}`; subLine=`≈ ${money(Number(e.amount))}`; }
-        else{ amtLine=money(Number(e.amount)); subLine=`≈ ${moneyINR(Number(e.amount))}`; }
+        if(tripCurrency==='INR'){
+          // INR trip: amount IS in rupees, show directly
+          const rupees = e.currency==='INR'&&e.original_amount!=null ? Number(e.original_amount) : Number(e.amount);
+          amtLine = '₹'+rupees.toLocaleString('en-IN',{maximumFractionDigits:2});
+          subLine = '';
+        } else if(e.currency==='INR'&&e.original_amount!=null){
+          amtLine=`₹${Number(e.original_amount).toLocaleString('en-IN',{maximumFractionDigits:2})}`;
+          subLine=`≈ ${money(Number(e.amount))}`;
+        } else {
+          amtLine=money(Number(e.amount));
+          subLine=`≈ ${moneyINR(Number(e.amount))}`;
+        }
         const ts=e.created_at?relativeTime(e.created_at):'';
         html+=`<div class="exp-item" style="animation-delay:${idx*.04}s">
           <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
@@ -1084,7 +1125,7 @@ function render(){
     :transfers.map(t=>`<div class="xfer-row">
       <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.from)}">${safe(t.from.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.from)}</span></div>
       <span class="xfer-arrow">→</span>
-      <div class="xfer-mid"><div class="xfer-line"></div><div class="xfer-badge">${money(t.amount)}<small>${moneyINR(t.amount)}</small></div><div class="xfer-line"></div></div>
+      <div class="xfer-mid"><div class="xfer-line"></div><div class="xfer-badge">${money(t.amount)}${tripCurrency!=='INR'?`<small>${moneyINR(t.amount)}</small>`:''}</div><div class="xfer-line"></div></div>
       <span class="xfer-arrow">→</span>
       <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.to)}">${safe(t.to.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.to)}</span></div>
     </div>`).join('');
@@ -1150,7 +1191,7 @@ async function addExpense(){
   saveLastPayer(paid_by);
   toast(`${CAT_ICON[category]||'📦'} ${category} added ✓`,'success');
   el('desc').value='';el('amount').value='';el('splitPreview').style.display='none';
-  el('currency').value='THB';el('category').value='Food & Drinks';
+  el('currency').value=tripCurrency;el('category').value='Food & Drinks';
   await loadExpenses();
   switchTab('history');
 }
@@ -1203,10 +1244,10 @@ function renderPersonalTab(){
   }
   const{myData,catTotals,myTotal,myFronted}=getPersonalData(person);
   const sortedCats=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
-  el('mineTotal').textContent='₹'+Math.round(myTotal*2.81).toLocaleString('en-IN');
-  el('mineTotalSub').textContent=money(myTotal);
-  el('mineExpCount').textContent=myData.length;
-  el('mineFronted').textContent='₹'+Math.round(myFronted*2.81).toLocaleString('en-IN');
+  el('mineTotal').textContent    = tripCurrency==='INR' ? money(myTotal) : '₹'+Math.round(myTotal*2.81).toLocaleString('en-IN');
+  el('mineTotalSub').textContent = tripCurrency==='INR' ? '' : money(myTotal);
+  el('mineExpCount').textContent = myData.length;
+  el('mineFronted').textContent  = tripCurrency==='INR' ? money(myFronted) : '₹'+Math.round(myFronted*2.81).toLocaleString('en-IN');
   el('mineTopCat').textContent=sortedCats.length?`${CAT_ICON[sortedCats[0][0]]||'📦'} ${sortedCats[0][0]}`:'—';
   const eyebrow=document.querySelector('.mine-eyebrow');
   if(eyebrow) eyebrow.textContent=`${person}'s share of trip expenses`;
@@ -1215,8 +1256,10 @@ function renderPersonalTab(){
   el('mineCats').innerHTML=!sortedCats.length
     ?`<div class="empty" style="padding:14px">No data for ${safe(person)}.</div>`
     :sortedCats.map(([cat,amt])=>{
-      const pct=myTotal>0?Math.round(amt/myTotal*100):0,inr=Math.round(amt*2.81),icon=CAT_ICON[cat]||'📦',color=CAT_COLOR[cat]||'#64748b';
-      return `<div class="cat-row"><span class="cat-emoji">${safe(icon)}</span><span class="cat-name">${safe(cat)}</span><div class="cat-track"><div class="cat-fill" style="width:${pct}%;background:linear-gradient(90deg,${color}88,${color})"></div></div><span class="cat-pct">${pct}%</span><span class="cat-amt">₹${inr.toLocaleString('en-IN')}</span></div>`;
+      const pct=myTotal>0?Math.round(amt/myTotal*100):0;
+      const catAmt = tripCurrency==='INR' ? money(amt) : '₹'+Math.round(amt*2.81).toLocaleString('en-IN');
+      const icon=CAT_ICON[cat]||'📦',color=CAT_COLOR[cat]||'#64748b';
+      return `<div class="cat-row"><span class="cat-emoji">${safe(icon)}</span><span class="cat-name">${safe(cat)}</span><div class="cat-track"><div class="cat-fill" style="width:${pct}%;background:linear-gradient(90deg,${color}88,${color})"></div></div><span class="cat-pct">${pct}%</span><span class="cat-amt">${catAmt}</span></div>`;
     }).join('');
 
   // Personal transaction list
@@ -1228,7 +1271,10 @@ function renderPersonalTab(){
     html+=`<div class="day-header">${safe(day)}</div>`;
     items.forEach(e=>{
       const cat=e.category||'Other',catColor=CAT_COLOR[cat]||'#64748b',catIcon=CAT_ICON[cat]||'📦';
-      const iMePaid=e.paid_by===person,shareINR=Math.round(e.myShare*2.81),totalINR=Math.round(Number(e.amount)*2.81);
+      const iMePaid=e.paid_by===person;
+      const shareDisplay    = tripCurrency==='INR' ? money(e.myShare) : '₹'+Math.round(e.myShare*2.81).toLocaleString('en-IN');
+      const shareSubDisplay = tripCurrency==='INR' ? '' : money(e.myShare);
+      const totalDisplay    = tripCurrency==='INR' ? money(Number(e.amount)) : '₹'+Math.round(Number(e.amount)*2.81).toLocaleString('en-IN');
       const splitCount=Array.isArray(e.split_between)?e.split_between.length:1,ts=e.created_at?relativeTime(e.created_at):'';
       html+=`<div class="exp-item" style="animation-delay:${idx*.04}s">
         <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
@@ -1241,9 +1287,9 @@ function renderPersonalTab(){
           ${ts?`<div class="exp-time">${safe(ts)}</div>`:''}
         </div>
         <div class="exp-right">
-          <div class="exp-amount" style="color:var(--amber)">₹${shareINR.toLocaleString('en-IN')}</div>
-          <div class="exp-amount-sub">${money(e.myShare)}</div>
-          ${iMePaid&&splitCount>1?`<div class="mine-share-note">Total bill: ₹${totalINR.toLocaleString('en-IN')}</div>`:''}
+          <div class="exp-amount" style="color:var(--amber)">${shareDisplay}</div>
+          <div class="exp-amount-sub">${shareSubDisplay}</div>
+          ${iMePaid&&splitCount>1?`<div class="mine-share-note">Total bill: ${totalDisplay}</div>`:''}
         </div>
       </div>`;
       idx++;
