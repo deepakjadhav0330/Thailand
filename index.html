@@ -448,7 +448,7 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 <header class="site-header">
   <div class="header-row">
     <div class="header-left">
-      <h1 class="site-title" id="siteTitle">✈️ Trip Split</h1>
+      <h1 class="site-title" id="siteTitle">Trip Split</h1>
       <div class="persons-row" id="personsRow">
         <!-- populated dynamically -->
       </div>
@@ -748,8 +748,7 @@ function updateUIForTrip(trip){
   const tn  = trip.name   || 'Trip';
   
   // Page/tab title
-  document.title = tn + ' — Split';
-  el('siteTitle').textContent = '✈️ ' + tn;
+  document.title = 'Trip Split';
 
   // Header person chips
   el('personsRow').innerHTML = tf.map((f,i)=>
@@ -864,31 +863,30 @@ async function loadPastTrips(){
 
   el('pastTripsSection').style.display='block';
   el('pastTripsList').innerHTML = data.map(t=>`
-    <button class="past-trip-btn" onclick="viewArchivedTrip('${t.id}','${safe(t.name)}',${JSON.stringify(t.friends)})">
+    <button class="past-trip-btn" onclick="viewArchivedTrip('${t.id}')">
       <span>📂 ${safe(t.name)}<br><span style="font-size:11px;color:var(--muted);font-weight:500">${t.friends.join(' · ')}</span></span>
       <span class="ptb-right">View →</span>
     </button>`).join('');
 }
 
-async function viewArchivedTrip(tripId, name, tripFriends){
-  viewingTripId   = tripId;
-  viewingArchive  = true;
+async function viewArchivedTrip(tripId){
+  // Fetch trip from DB — avoids JSON/HTML escaping issues in onclick attr
+  const {data,error} = await db.from('trips').select('*').eq('id',tripId).single();
+  if(error||!data){ toast('Could not load trip.','error'); return; }
 
-  // Show archive banner
+  viewingTripId  = tripId;
+  viewingArchive = true;
+
   el('archiveBanner').classList.add('show');
-  el('archiveTripName').textContent = name;
+  el('archiveTripName').textContent = data.name;
 
-  // Update friends for this archived trip
-  friends = tripFriends;
-  updateUIForTrip({name, friends: tripFriends});
+  friends = data.friends;
+  updateUIForTrip(data);
   updateAddGuard();
 
-  // Load expenses for this trip
   await loadExpenses();
-
-  // Switch to history to show the archived data
   switchTab('history');
-  toast(`Viewing archived: ${name}`,'info');
+  toast(`Viewing archived: ${data.name}`,'info');
 }
 
 function exitArchiveView(){
