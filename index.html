@@ -882,14 +882,6 @@ function updateUIForTrip(trip){
     `<span class="person-chip chip-${PCLASSES[i]||'p0'}"><span class="dot"></span>${safe(f)}</span>`
   ).join('');
 
-  // Payer dropdown
-  el('payer').innerHTML = tf.map(f=>`<option>${safe(f)}</option>`).join('');
-
-  // Split checkboxes
-  el('splitChecks').innerHTML = tf.map(f=>
-    `<label class="pcheck-label"><input class="person" type="checkbox" value="${safe(f)}" checked onchange="updateSplitPreview()"> ${safe(f)}</label>`
-  ).join('');
-
   // Mine tab person selector
   el('personSelector').innerHTML = tf.map((f,i)=>
     `<button class="psel-btn" data-person="${safe(f)}" data-pidx="${i}" data-active="${f===selectedPerson}" onclick="selectPerson('${safe(f)}')"
