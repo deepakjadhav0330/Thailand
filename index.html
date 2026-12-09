@@ -492,6 +492,27 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
 .xfer-with-action:last-child{border-bottom:0}
 .xfer-action-row{display:flex;justify-content:flex-end;padding:6px 0 0}
 
+/* ── Co-admin PIN entry ── */
+input.pin-input{
+  text-align:center;letter-spacing:5px;font-size:22px !important;
+  font-weight:900 !important;min-height:50px !important;
+  background:rgba(0,0,0,.4) !important;
+}
+input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;opacity:.35}
+
+/* ── Trip complete card ── */
+.trip-complete-card{
+  text-align:center;padding:28px 20px;
+  border-color:transparent;
+  background:
+    linear-gradient(135deg,rgba(255,255,255,.055),rgba(255,255,255,.015)) padding-box,
+    linear-gradient(135deg,rgba(52,211,153,.4),rgba(34,211,238,.25)) border-box;
+  box-shadow:var(--sh),0 0 50px rgba(52,211,153,.07);
+}
+.trip-complete-icon{font-size:38px;margin-bottom:10px;display:block;animation:heroPulse 3s ease-in-out infinite}
+.trip-complete-title{font-size:18px;font-weight:800;margin-bottom:5px}
+.trip-complete-sub{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+
 /* ══════════════════════════════════════════
    QUICK BALANCES (Home)
 ══════════════════════════════════════════ */
@@ -637,6 +658,24 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
       <button class="btn-secondary" onclick="signOutAdmin()" id="signOutButton" style="display:none">Sign out</button>
       <p id="authStatus"></p>
 
+      <!-- Co-admin PIN unlock (shown to non-admin users when a PIN exists) -->
+      <div id="coAdminSection" style="display:none">
+        <div class="trip-mgmt-divider" style="margin:12px 0 10px"></div>
+        <!-- Active state: PIN already entered -->
+        <div id="coAdminActiveRow" style="display:none;align-items:center;justify-content:space-between">
+          <span style="font-size:12.5px;font-weight:700;color:#34d399">🔑 Edit access active on this device</span>
+          <button class="btn-secondary" onclick="lockCoAdmin()" style="width:auto;min-height:28px;padding:4px 12px;font-size:11px">Lock</button>
+        </div>
+        <!-- Unlock state: enter PIN -->
+        <div id="coAdminUnlockRow">
+          <p style="font-size:12px;color:var(--muted);margin-bottom:8px">Have the edit PIN? Unlock delete &amp; edit access.</p>
+          <div style="display:flex;gap:8px">
+            <input id="pinUnlockInput" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="PIN" class="pin-input">
+            <button class="btn-secondary" onclick="unlockCoAdmin()" style="width:auto;min-height:50px;padding:0 16px;font-size:13px;flex-shrink:0">Unlock</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Trip Management (shown after admin sign-in) -->
       <div id="tripMgmt" style="display:none">
         <div class="trip-mgmt-divider"></div>
@@ -674,6 +713,16 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
         <div id="pastTripsSection" style="display:none;margin-top:16px">
           <div class="card-eyebrow" style="margin-bottom:10px">Past Trips</div>
           <div id="pastTripsList"></div>
+        </div>
+
+        <!-- Co-Admin PIN management -->
+        <div class="trip-mgmt-divider"></div>
+        <div class="card-eyebrow" style="margin-bottom:8px">Co-Admin PIN</div>
+        <p id="pinCurrentDisplay" style="font-size:12px;color:var(--muted2);margin-bottom:9px">No PIN set</p>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="newPinInput" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4–6 digit PIN" class="pin-input" style="flex:1;font-size:18px !important">
+          <button class="btn-secondary" onclick="saveAdminPin()" style="width:auto;min-height:50px;padding:0 14px;font-size:13px">Save</button>
+          <button class="btn-danger" id="clearPinBtn" onclick="clearAdminPin()" style="width:auto;min-height:50px;padding:0 14px;font-size:13px;display:none">Clear</button>
         </div>
       </div>
     </div>
@@ -775,6 +824,14 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
 
 <!-- ══ PANEL: SPLIT ══════════════════════ -->
 <div class="tab-panel" id="panel-split" role="tabpanel" aria-labelledby="tab-split">
+  <!-- Trip complete CTA (shown when trip is ended) -->
+  <div id="tripCompleteCard" class="card trip-complete-card" style="display:none">
+    <span class="trip-complete-icon">🎉</span>
+    <div class="trip-complete-title">Trip Complete!</div>
+    <div class="trip-complete-sub">Share the final tally with everyone<br>so they know exactly who to pay.</div>
+    <button class="btn-primary" onclick="copySummary()" style="max-width:260px;margin:0 auto">📋 Copy Final Summary</button>
+  </div>
+
   <div class="card card-glow-violet"><h3>📊 Spending by Category</h3><div id="categoryBreakdown"><div class="empty"><span class="empty-icon">📊</span>No data yet.</div></div></div>
 
   <div class="card">
@@ -851,12 +908,13 @@ let expenses  = [];
 let busy      = false;
 const ADMIN_UID = "c8c7ae0f-0907-4dc6-9dbd-16dedced5d8c";
 let isAdmin   = false;
+let isCoAdmin      = false;  // unlocked via PIN on this device
+let currentTripPin = null;   // loaded from trips.admin_pin
 
-/* ── Form state (P1 progressive form) ── */
+/* Form state (P1 progressive form) */
 let selectedPayer = '';
 let selectedSplit = [];
 let selectedCat   = 'Food & Drinks';
-let detailsOpen   = false;
 
 /* ── Edit state (P1 edit expense) ── */
 let editMode    = false;
@@ -1042,6 +1100,8 @@ async function loadActiveTrip(){
   friends         = data.friends || [];
   tripCurrency    = data.base_currency || 'THB';
   tripEnded       = !!data.ended_at;
+  currentTripPin  = data.admin_pin || null;
+  checkCoAdmin();
   viewingTripId   = null;
   viewingArchive  = false;
 
@@ -1196,8 +1256,14 @@ async function refreshAuth(){
     el('endTripBtn').style.display     = hasActive && !tripEnded ? 'block' : 'none';
     el('tripEndedBadge').style.display = hasActive && tripEnded  ? 'block' : 'none';
     el('reopenTripBtn').style.display  = hasActive && tripEnded  ? 'block' : 'none';
+    // Sync PIN display
+    el('pinCurrentDisplay').textContent = currentTripPin
+      ? `PIN active: ${'•'.repeat(currentTripPin.length)} · Friends with this PIN can edit`
+      : 'No PIN set · Friends cannot unlock edit access';
+    el('clearPinBtn').style.display = currentTripPin ? 'inline-block' : 'none';
     await loadPastTrips();
   }
+  refreshCoAdminUI();
   render();
 }
 
@@ -1263,9 +1329,7 @@ function selectCategory(cat){
 }
 
 function toggleDetails(){
-  detailsOpen = !detailsOpen;
-  el('detailsSection').style.display = detailsOpen?'block':'none';
-  el('detailsToggle').textContent = detailsOpen?'− Hide details':'＋ Add description & category';
+  // Elements removed — kept as no-op for safety
 }
 
 function resetAddForm(){
@@ -1365,9 +1429,9 @@ function render(){
         const split=Array.isArray(e.split_between)?e.split_between:[];
         const isSettlement = e.category==='Settlement';
         const isRecent = Date.now()-new Date(e.created_at).getTime()<10*60*1000;
-        const canEdit  = (isAdmin||isRecent) && !isSettlement && !viewingArchive;
+        const canEdit  = (isAdmin||isCoAdmin||isRecent) && !isSettlement && !viewingArchive;
         const editBtn  = canEdit?`<button class="btn-edit" onclick="startEdit(${e.id})">✏️</button>`:'';
-        const delBtn   = isAdmin&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
+        const delBtn   = (isAdmin||isCoAdmin)&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
         let amtLine,subLine;
         if(tripCurrency==='INR'){
           // INR trip: amount IS in rupees, show directly
@@ -1444,6 +1508,9 @@ function render(){
     </div>`).join('');
 
   if(currentTab==='mine') renderPersonalTab();
+  // P3.1 — trip complete card in Split tab
+  const tcc = el('tripCompleteCard');
+  if(tcc) tcc.style.display = tripEnded && !viewingArchive ? 'block' : 'none';
 }
 
 /* ══════════════════════════════════════════
@@ -1608,7 +1675,7 @@ async function recordSettlement(from, to, amount){
    DELETE
 ══════════════════════════════════════════ */
 async function deleteExpense(id){
-  if(!isAdmin){ toast('Only admin can delete expenses.','error'); return; }
+  if(!isAdmin && !isCoAdmin){ toast('Admin or co-admin access required.','error'); return; }
   if(!confirm('Delete this expense for everyone?'))return;
   const {error}=await db.from('expenses').delete().eq('id',id);
   if(error){ toast('Could not delete: '+error.message,'error'); return; }
@@ -1865,6 +1932,80 @@ function renderDailyChart(){
       <div class="daily-amt">${money(d.total)}</div>
     </div>`;
   }).join('');
+}
+
+/* ══════════════════════════════════════════
+   P3.2 — CO-ADMIN PIN
+══════════════════════════════════════════ */
+function checkCoAdmin(){
+  if(!currentTripPin){ isCoAdmin = false; return; }
+  isCoAdmin = localStorage.getItem('thaiTrip_coAdmin_pin') === currentTripPin;
+}
+
+function refreshCoAdminUI(){
+  const section = el('coAdminSection');
+  if(!section) return;
+  if(isAdmin){ section.style.display = 'none'; return; }
+  // Show section only if PIN exists or already unlocked
+  if(!currentTripPin && !isCoAdmin){ section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  if(isCoAdmin){
+    el('coAdminActiveRow').style.display = 'flex';
+    el('coAdminUnlockRow').style.display = 'none';
+  } else {
+    el('coAdminActiveRow').style.display = 'none';
+    el('coAdminUnlockRow').style.display = 'block';
+  }
+}
+
+function unlockCoAdmin(){
+  const pin = el('pinUnlockInput').value.trim();
+  if(!currentTripPin){ toast('No PIN set for this trip.','info'); return; }
+  if(pin !== currentTripPin){ toast('Incorrect PIN.','error'); el('pinUnlockInput').value=''; return; }
+  localStorage.setItem('thaiTrip_coAdmin_pin', pin);
+  isCoAdmin = true;
+  el('pinUnlockInput').value='';
+  toast('🔑 Edit access unlocked on this device!','success');
+  refreshCoAdminUI();
+  render();
+}
+
+function lockCoAdmin(){
+  localStorage.removeItem('thaiTrip_coAdmin_pin');
+  isCoAdmin = false;
+  toast('Edit access locked.','info');
+  refreshCoAdminUI();
+  render();
+}
+
+async function saveAdminPin(){
+  if(!isAdmin){ toast('Admin only.','error'); return; }
+  const pin = el('newPinInput').value.trim();
+  if(!pin || pin.length < 4 || !/^\d+$/.test(pin)){
+    toast('Enter a 4–6 digit number.','error'); return;
+  }
+  const {error}=await db.from('trips').update({admin_pin:pin}).eq('id',currentTripId);
+  if(error){ toast('Could not save PIN: '+error.message,'error'); return; }
+  currentTripPin = pin;
+  el('newPinInput').value='';
+  el('pinCurrentDisplay').textContent=`PIN active: ${'•'.repeat(pin.length)} · Friends can unlock edit access`;
+  el('clearPinBtn').style.display='inline-block';
+  toast('Edit PIN saved.','success');
+}
+
+async function clearAdminPin(){
+  if(!isAdmin){ toast('Admin only.','error'); return; }
+  if(!confirm('Remove the edit PIN?\nFriends will lose co-admin access.')) return;
+  const {error}=await db.from('trips').update({admin_pin:null}).eq('id',currentTripId);
+  if(error){ toast('Could not clear PIN: '+error.message,'error'); return; }
+  currentTripPin = null;
+  localStorage.removeItem('thaiTrip_coAdmin_pin');
+  isCoAdmin = false;
+  el('pinCurrentDisplay').textContent='No PIN set';
+  el('clearPinBtn').style.display='none';
+  toast('PIN removed.','info');
+  refreshCoAdminUI();
+  render();
 }
 
 /* ══════════════════════════════════════════
