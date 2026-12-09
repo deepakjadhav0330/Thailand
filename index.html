@@ -936,8 +936,6 @@ function updateUIForTrip(trip){
 
 function updateAddGuard(){
   const hasTrip = !!currentTripId;
-function updateAddGuard(){
-  const hasTrip = !!currentTripId;
   const blocked = !hasTrip || viewingArchive || tripEnded;
   el('addForm').style.display  = blocked ? 'none' : 'block';
   el('addGuard').style.display = blocked ? 'block' : 'none';
