@@ -413,6 +413,86 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 @keyframes toastOut{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(18px) scale(.95)}}
 
 /* ══════════════════════════════════════════
+   ADD FORM — P1 progressive redesign
+══════════════════════════════════════════ */
+input.amount-big {
+  font-size:38px !important;font-weight:900 !important;letter-spacing:-1.5px;
+  text-align:center;min-height:76px !important;padding:16px !important;
+  background:rgba(0,0,0,.45) !important;
+}
+input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
+
+.avatar-sel{display:flex;gap:10px;flex-wrap:wrap;padding:4px 0}
+
+/* Split toggles */
+.ssel-btn{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:none;background:transparent;cursor:pointer;padding:4px;
+  min-height:0;width:auto;-webkit-tap-highlight-color:transparent;transition:transform .12s;
+}
+.ssel-btn:active{transform:scale(.88)}
+.ssel-btn .avatar{transition:all .22s cubic-bezier(.34,1.56,.64,1)}
+.ssel-name{font-size:11px;font-weight:700;color:var(--muted2);transition:opacity .2s;white-space:nowrap}
+.ssel-btn.excluded .avatar{opacity:.2;transform:scale(.82)}
+.ssel-btn.excluded .ssel-name{opacity:.2}
+
+/* Payer selector */
+.psel-form-btn{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:none;background:transparent;cursor:pointer;padding:4px;
+  min-height:0;width:auto;-webkit-tap-highlight-color:transparent;
+}
+.psel-form-btn .avatar{opacity:.3;transform:scale(.84);transition:all .22s cubic-bezier(.34,1.56,.64,1)}
+.psel-form-btn .ssel-name{opacity:.3;transition:all .2s}
+.psel-form-btn.selected .avatar{opacity:1;transform:scale(1.06);box-shadow:0 0 18px rgba(34,211,238,.35)}
+.psel-form-btn.selected .ssel-name{opacity:1;color:var(--cyan)}
+
+/* Category chips */
+.cat-chips{display:flex;gap:6px;flex-wrap:wrap}
+.cat-chip{
+  padding:7px 11px;border-radius:99px;border:1px solid var(--border);
+  background:rgba(255,255,255,.03);font-size:12px;font-weight:600;
+  cursor:pointer;color:var(--muted2);min-height:0;width:auto;
+  transition:all .18s;-webkit-tap-highlight-color:transparent;
+}
+.cat-chip.active{background:rgba(34,211,238,.1);border-color:rgba(34,211,238,.35);color:var(--cyan)}
+
+/* Details accordion */
+.btn-details{
+  width:100%;min-height:40px;padding:10px 16px;border-radius:var(--r-sm);
+  border:1px dashed rgba(255,255,255,.12);background:transparent;
+  color:var(--muted2);font-size:13px;font-weight:600;cursor:pointer;margin:8px 0;
+  transition:border-color .2s,color .2s;
+}
+.btn-details:hover{border-color:rgba(255,255,255,.25);color:var(--text)}
+
+/* Edit button on expense items */
+.btn-edit{
+  width:auto;min-height:28px;padding:4px 10px;font-size:12px;font-weight:700;
+  background:rgba(96,165,250,.07);border:1px solid rgba(96,165,250,.2);
+  color:var(--blue);border-radius:7px;float:right;margin-left:8px;transition:all .18s;
+}
+.btn-edit:hover{background:rgba(96,165,250,.16);border-color:rgba(96,165,250,.4)}
+
+/* Mark as paid button */
+.btn-mark-paid{
+  width:auto;min-height:30px;padding:5px 13px;font-size:12px;font-weight:700;
+  background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.22);
+  color:var(--emerald);border-radius:99px;flex-shrink:0;
+  transition:all .18s;-webkit-tap-highlight-color:transparent;
+}
+.btn-mark-paid:hover{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.45)}
+
+/* Settlement entries in history */
+.exp-item.is-settlement{opacity:.72}
+.exp-item.is-settlement .exp-desc{font-style:italic;color:var(--muted2)}
+
+/* xfer-row with mark paid */
+.xfer-with-action{border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:12px;margin-bottom:0}
+.xfer-with-action:last-child{border-bottom:0}
+.xfer-action-row{display:flex;justify-content:flex-end;padding:6px 0 0}
+
+/* ══════════════════════════════════════════
    RESPONSIVE
 ══════════════════════════════════════════ */
 @media(max-width:520px){
@@ -534,7 +614,7 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 
 <!-- ══ PANEL: ADD ═════════════════════════ -->
 <div class="tab-panel" id="panel-add" role="tabpanel" aria-labelledby="tab-add">
-  <!-- Archive / no-trip guard (shown instead of form) -->
+  <!-- Archive / no-trip guard -->
   <div id="addGuard" class="card" style="display:none">
     <div class="no-trip-state">
       <span class="no-trip-icon" id="addGuardIcon">🔒</span>
@@ -544,37 +624,57 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
   </div>
 
   <div class="card" id="addForm">
-    <h3>＋ Add Expense</h3>
-    <div class="form-group"><label class="field-label" for="desc">Description</label><input id="desc" placeholder="Dinner, taxi, hotel…"></div>
+    <h3 id="addFormTitle">＋ Add Expense</h3>
+
+    <!-- 1. AMOUNT — biggest, first -->
     <div class="form-group">
-      <label class="field-label" for="amount">Amount</label>
-      <input id="amount" type="number" min="0.01" step="0.01" placeholder="1200" oninput="updateSplitPreview()" onchange="updateSplitPreview()">
-      <div class="split-preview" id="splitPreview"><div id="spMain"></div><div class="sp-sub" id="spSub"></div></div>
+      <label class="field-label">Amount</label>
+      <input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01"
+             placeholder="0" class="amount-big"
+             oninput="updateSplitPreview()" onchange="updateSplitPreview()">
+      <div class="split-preview" id="splitPreview">
+        <div id="spMain"></div><div class="sp-sub" id="spSub"></div>
+      </div>
     </div>
-    <div class="form-group"><label class="field-label" for="currency">Currency</label>
+
+    <!-- Currency (hidden for INR trips) -->
+    <div class="form-group" id="currencyGroup">
+      <label class="field-label">Currency</label>
       <select id="currency" onchange="updateSplitPreview()">
-        <option value="THB" selected>🇹🇭 Thai Baht (THB ฿)</option>
+        <option value="THB">🇹🇭 Thai Baht (THB ฿)</option>
         <option value="INR">🇮🇳 Indian Rupees (INR ₹)</option>
       </select>
     </div>
-    <div class="form-group"><label class="field-label" for="category">Category</label>
-      <select id="category">
-        <option value="Food & Drinks" selected>🍜 Food & Drinks</option>
-        <option value="Accommodation">🏨 Accommodation</option>
-        <option value="Transport">🚕 Transport</option>
-        <option value="Activities & Nightlife">🎉 Activities & Nightlife</option>
-        <option value="Shopping">🛍️ Shopping</option>
-        <option value="Flights">✈️ Flights</option>
-        <option value="Health & Essentials">💊 Health & Essentials</option>
-        <option value="Other">📦 Other</option>
-      </select>
-    </div>
-    <div class="form-group"><label class="field-label" for="payer">Paid by</label><select id="payer"></select></div>
+
+    <!-- 2. SPLIT BETWEEN — avatar toggles, most prominent -->
     <div class="form-group">
       <label class="field-label">Split between</label>
-      <div class="person-checks" id="splitChecks"><!-- dynamic --></div>
+      <div class="avatar-sel" id="splitSel"><!-- dynamic --></div>
     </div>
-    <button class="btn-primary" id="add" onclick="addExpense()">＋ Add Shared Expense</button>
+
+    <!-- 3. PAID BY — avatar single-select -->
+    <div class="form-group">
+      <label class="field-label">Paid by</label>
+      <div class="avatar-sel" id="payerSel"><!-- dynamic --></div>
+    </div>
+
+    <!-- 4. DETAILS accordion (description + category) -->
+    <button class="btn-details" id="detailsToggle" onclick="toggleDetails()">
+      ＋ Add description &amp; category
+    </button>
+    <div id="detailsSection" style="display:none">
+      <div class="form-group" style="margin-top:14px">
+        <label class="field-label">Description <span style="font-weight:400;opacity:.45">(optional)</span></label>
+        <input id="desc" placeholder="Dinner, taxi, hotel…">
+      </div>
+      <div class="form-group">
+        <label class="field-label">Category</label>
+        <div class="cat-chips" id="catChips"><!-- dynamic --></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="add" onclick="addExpense()">＋ Add Expense</button>
+    <button class="btn-secondary" id="cancelEdit" onclick="cancelEdit()" style="display:none;margin-top:8px">✕ Cancel Edit</button>
   </div>
 </div>
 
@@ -672,6 +772,17 @@ let busy      = false;
 const ADMIN_UID = "c8c7ae0f-0907-4dc6-9dbd-16dedced5d8c";
 let isAdmin   = false;
 
+/* ── Form state (P1 progressive form) ── */
+let selectedPayer = '';
+let selectedSplit = [];
+let selectedCat   = 'Food & Drinks';
+let detailsOpen   = false;
+
+/* ── Edit state (P1 edit expense) ── */
+let editMode    = false;
+let editingId   = null;
+let expensesById = {};
+
 /* ── Helpers ── */
 const el   = id => document.getElementById(id);
 const safe = s  => String(s).replace(/[&<>"']/g, c =>
@@ -689,8 +800,8 @@ function moneyAlt(n){
   return '≈ '+moneyINR(n);
 }
 
-const CAT_ICON  = {"Food & Drinks":"🍜","Accommodation":"🏨","Transport":"🚕","Activities & Nightlife":"🎉","Shopping":"🛍️","Flights":"✈️","Health & Essentials":"💊","Other":"📦"};
-const CAT_COLOR = {"Food & Drinks":"#f59e0b","Accommodation":"#a78bfa","Transport":"#22d3ee","Activities & Nightlife":"#ec4899","Shopping":"#34d399","Flights":"#60a5fa","Health & Essentials":"#fb7185","Other":"#64748b"};
+const CAT_ICON  = {"Food & Drinks":"🍜","Accommodation":"🏨","Transport":"🚕","Activities & Nightlife":"🎉","Shopping":"🛍️","Flights":"✈️","Health & Essentials":"💊","Settlement":"💸","Other":"📦"};
+const CAT_COLOR = {"Food & Drinks":"#f59e0b","Accommodation":"#a78bfa","Transport":"#22d3ee","Activities & Nightlife":"#ec4899","Shopping":"#34d399","Flights":"#60a5fa","Health & Essentials":"#fb7185","Settlement":"#64748b","Other":"#64748b"};
 
 /* ══════════════════════════════════════════
    TOASTS
@@ -790,6 +901,37 @@ function updateUIForTrip(trip){
   if(heroRate) heroRate.style.display = tripCurrency==='INR' ? 'none' : '';
   const inrEl = el('inr');
   if(inrEl)  inrEl.style.display = tripCurrency==='INR' ? 'none' : '';
+
+  // Hide currency selector for single-currency trips
+  const cg = el('currencyGroup');
+  if(cg) cg.style.display = tripCurrency==='INR' ? 'none' : '';
+
+  // ── Build split avatar toggles ──
+  el('splitSel').innerHTML = tf.map((f,i)=> {
+    const cls = PCLASSES[i]||'p0';
+    return `<button class="ssel-btn" data-person="${safe(f)}" onclick="toggleSplitPerson('${safe(f)}')"
+      ><div class="avatar av-${cls}">${safe(f.slice(0,2).toUpperCase())}</div
+      ><span class="ssel-name">${safe(f)}</span></button>`;
+  }).join('');
+
+  // ── Build payer avatar selector ──
+  el('payerSel').innerHTML = tf.map((f,i)=> {
+    const cls = PCLASSES[i]||'p0';
+    return `<button class="psel-form-btn" data-person="${safe(f)}" onclick="setPayerPerson('${safe(f)}')"
+      ><div class="avatar av-${cls}">${safe(f.slice(0,2).toUpperCase())}</div
+      ><span class="ssel-name">${safe(f)}</span></button>`;
+  }).join('');
+
+  // ── Build category chips (exclude Settlement — that's auto) ──
+  const CAT_SHORT = {"Food & Drinks":"🍜 Food","Accommodation":"🏨 Stay","Transport":"🚕 Transport","Activities & Nightlife":"🎉 Fun","Shopping":"🛍️ Shop","Flights":"✈️ Flights","Health & Essentials":"💊 Health","Other":"📦 Other"};
+  el('catChips').innerHTML = Object.entries(CAT_SHORT).map(([cat,label])=>
+    `<button class="cat-chip${cat===selectedCat?' active':''}" data-cat="${safe(cat)}" onclick="selectCategory('${safe(cat)}')">${safe(label)}</button>`
+  ).join('');
+
+  // ── Set initial form state ──
+  selectedSplit = [...tf];
+  const lastPayer = localStorage.getItem('thaiTrip_lastPayer');
+  setPayerPerson(tf.includes(lastPayer) ? lastPayer : (tf[0]||''));
 
   // Add form visibility
   updateAddGuard();
@@ -970,26 +1112,72 @@ async function loadExpenses(){
   const {data,error} = await db.from('expenses').select('*').eq('trip_id',tripToLoad).order('created_at',{ascending:false});
   if(error){ setStatus('Error: '+error.message); toast(error.message,'error'); return; }
   expenses = data||[];
+  expensesById = Object.fromEntries(expenses.map(e=>[e.id,e]));
   setStatus('Connected · '+expenses.length+' expense'+(expenses.length!==1?'s':''));
   render();
 }
 
 /* ══════════════════════════════════════════
-   SPLIT PREVIEW
+   FORM INTERACTION — P1 progressive form
 ══════════════════════════════════════════ */
+function toggleSplitPerson(name){
+  if(selectedSplit.includes(name)){
+    if(selectedSplit.length===1){ toast('At least one person must be in the split.','error'); return; }
+    selectedSplit = selectedSplit.filter(n=>n!==name);
+  } else {
+    selectedSplit.push(name);
+  }
+  document.querySelectorAll('.ssel-btn').forEach(btn=>{
+    btn.classList.toggle('excluded',!selectedSplit.includes(btn.dataset.person));
+  });
+  updateSplitPreview();
+}
+
+function setPayerPerson(name){
+  selectedPayer = name;
+  document.querySelectorAll('.psel-form-btn').forEach(btn=>{
+    btn.classList.toggle('selected',btn.dataset.person===name);
+  });
+}
+
+function selectCategory(cat){
+  selectedCat = cat;
+  document.querySelectorAll('.cat-chip').forEach(chip=>{
+    chip.classList.toggle('active',chip.dataset.cat===cat);
+  });
+}
+
+function toggleDetails(){
+  detailsOpen = !detailsOpen;
+  el('detailsSection').style.display = detailsOpen?'block':'none';
+  el('detailsToggle').textContent = detailsOpen?'− Hide details':'＋ Add description & category';
+}
+
+function resetAddForm(){
+  el('amount').value=''; el('desc').value='';
+  el('splitPreview').style.display='none';
+  el('currency').value = tripCurrency;
+  selectedSplit = [...friends];
+  document.querySelectorAll('.ssel-btn').forEach(btn=>btn.classList.remove('excluded'));
+  const last = localStorage.getItem('thaiTrip_lastPayer');
+  setPayerPerson(friends.includes(last)?last:(friends[0]||''));
+  selectCategory('Food & Drinks');
+  if(detailsOpen){ detailsOpen=false; el('detailsSection').style.display='none'; el('detailsToggle').textContent='＋ Add description & category'; }
+}
+
 function updateSplitPreview(){
   const amtVal  = Number(el('amount').value);
-  const cur     = el('currency').value;
-  const checked = [...document.querySelectorAll('.person:checked')];
+  const cur     = el('currency')?.value || tripCurrency;
+  const checked = selectedSplit;
   const preview = el('splitPreview');
   if(!amtVal||amtVal<=0||!checked.length){ preview.style.display='none'; return; }
   const amtBase = tripCurrency==='INR'
-    ? (cur==='INR' ? amtVal : amtVal*2.81)    // INR trip: keep INR or convert THB→INR
-    : (cur==='INR' ? amtVal/2.81 : amtVal);   // THB trip: convert INR→THB or keep THB
+    ? (cur==='INR' ? amtVal : amtVal*2.81)
+    : (cur==='INR' ? amtVal/2.81 : amtVal);
   const perHead = amtBase / checked.length;
   el('spMain').textContent = `Each pays ${money(perHead)}${tripCurrency!=='INR'?'  (≈ '+moneyINR(perHead)+')':''}`;
-  el('spSub').textContent  = checked.length <= 2
-    ? `${checked.map(c=>c.value).join(' & ')} · ${checked.length}-way split`
+  el('spSub').textContent  = checked.length<=2
+    ? `${checked.join(' & ')} · ${checked.length}-way split`
     : `${checked.length}-way equal split`;
   preview.style.display='block';
 }
@@ -999,7 +1187,7 @@ function updateSplitPreview(){
 ══════════════════════════════════════════ */
 function restoreLastPayer(){
   const last = localStorage.getItem('thaiTrip_lastPayer');
-  if(last && friends.includes(last)) el('payer').value=last;
+  if(last && friends.includes(last)) setPayerPerson(last);
 }
 function saveLastPayer(name){ localStorage.setItem('thaiTrip_lastPayer',name); }
 
@@ -1049,7 +1237,8 @@ function render(){
   expenses.forEach(e=>{if(e.paid_by in paid) paid[e.paid_by]+=Number(e.amount)});
   const topPayer=friends.length?friends.reduce((a,b)=>paid[a]>=paid[b]?a:b):null;
   el('tileTopPayer').textContent=topPayer&&paid[topPayer]>0?`${topPayer} · ${money(paid[topPayer])}`:'—';
-  const cats={};expenses.forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
+  const cats={};
+  expenses.filter(e=>e.category!=='Settlement').forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
   const bigCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   el('tileBigCat').textContent=bigCat?`${CAT_ICON[bigCat[0]]||'📦'} ${bigCat[0]}`:'—';
 
@@ -1069,7 +1258,11 @@ function render(){
         const catColor=CAT_COLOR[cat]||'#64748b',catIcon=CAT_ICON[cat]||'📦';
         const pCls=pClass(e.paid_by);
         const split=Array.isArray(e.split_between)?e.split_between:[];
-        const delBtn=isAdmin&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕ Delete</button>`:'';
+        const isSettlement = e.category==='Settlement';
+        const isRecent = Date.now()-new Date(e.created_at).getTime()<10*60*1000;
+        const canEdit  = (isAdmin||isRecent) && !isSettlement && !viewingArchive;
+        const editBtn  = canEdit?`<button class="btn-edit" onclick="startEdit(${e.id})">✏️</button>`:'';
+        const delBtn   = isAdmin&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
         let amtLine,subLine;
         if(tripCurrency==='INR'){
           // INR trip: amount IS in rupees, show directly
@@ -1084,11 +1277,11 @@ function render(){
           subLine=`≈ ${moneyINR(Number(e.amount))}`;
         }
         const ts=e.created_at?relativeTime(e.created_at):'';
-        html+=`<div class="exp-item" style="animation-delay:${idx*.04}s">
+        html+=`<div class="exp-item${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
           <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
           <div class="exp-body">
-            ${delBtn}
-            <div class="exp-desc">${safe(e.description)}</div>
+            ${delBtn}${editBtn}
+            <div class="exp-desc">${safe(e.description||e.category||'Expense')}</div>
             <div class="exp-meta">
               <span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>
               ${split.map(p=>`<span class="mbadge mbadge-${pClass(p)}">${safe(p)}</span>`).join('')}
@@ -1126,12 +1319,17 @@ function render(){
   }
   el('settlement').innerHTML=!transfers.length
     ?`<div class="empty" style="padding:12px"><span class="empty-icon" style="font-size:26px">✅</span>Everyone is settled up!</div>`
-    :transfers.map(t=>`<div class="xfer-row">
-      <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.from)}">${safe(t.from.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.from)}</span></div>
-      <span class="xfer-arrow">→</span>
-      <div class="xfer-mid"><div class="xfer-line"></div><div class="xfer-badge">${money(t.amount)}${tripCurrency!=='INR'?`<small>${moneyINR(t.amount)}</small>`:''}</div><div class="xfer-line"></div></div>
-      <span class="xfer-arrow">→</span>
-      <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.to)}">${safe(t.to.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.to)}</span></div>
+    :transfers.map(t=>`<div class="xfer-with-action">
+      <div class="xfer-row" style="border-bottom:0;padding-bottom:4px">
+        <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.from)}">${safe(t.from.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.from)}</span></div>
+        <span class="xfer-arrow">→</span>
+        <div class="xfer-mid"><div class="xfer-line"></div><div class="xfer-badge">${money(t.amount)}${tripCurrency!=='INR'?`<small>${moneyINR(t.amount)}</small>`:''}</div><div class="xfer-line"></div></div>
+        <span class="xfer-arrow">→</span>
+        <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.to)}">${safe(t.to.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.to)}</span></div>
+      </div>
+      <div class="xfer-action-row">
+        <button class="btn-mark-paid" onclick="recordSettlement('${safe(t.from)}','${safe(t.to)}',${t.amount})">✓ Mark as paid</button>
+      </div>
     </div>`).join('');
 
   if(currentTab==='mine') renderPersonalTab();
@@ -1168,7 +1366,8 @@ function renderPersonBreakdown(bal){
 ══════════════════════════════════════════ */
 function renderCategories(total){
   if(!expenses.length){ el('categoryBreakdown').innerHTML=`<div class="empty"><span class="empty-icon">📊</span>No data yet.</div>`; return; }
-  const cats={};expenses.forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
+  const cats={};
+  expenses.filter(e=>e.category!=='Settlement').forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
   const sorted=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   el('categoryBreakdown').innerHTML=sorted.map(([cat,amt])=>{
     const pct=total>0?Math.round(amt/total*100):0,icon=CAT_ICON[cat]||'📦',color=CAT_COLOR[cat]||'#64748b';
@@ -1183,25 +1382,110 @@ async function addExpense(){
   if(busy)return;
   if(viewingArchive){ toast('Switch back to current trip to add expenses.','error'); return; }
   if(!currentTripId){ toast('No active trip yet. Admin needs to create one.','error'); return; }
-  const description=el('desc').value.trim(),amount=Number(el('amount').value);
-  const paid_by=el('payer').value,category=el('category').value,currency=el('currency').value;
+
+  const amount        = Number(el('amount').value);
+  const paid_by       = selectedPayer;
+  const category      = selectedCat;
+  const currency      = el('currency')?.value || tripCurrency;
+  const description   = el('desc').value.trim();
+  const split_between = [...selectedSplit];
   const original_amount = amount;
-  // Store amount in the trip's base currency (not always THB)
   const amountToStore = tripCurrency==='INR'
-    ? (currency==='INR' ? amount : amount*2.81)   // INR trip: store rupees
-    : (currency==='INR' ? amount/2.81 : amount);  // THB trip: store baht
-  const split_between=[...document.querySelectorAll('.person:checked')].map(x=>x.value);
-  if(!description||!Number.isFinite(amount)||amount<=0||!split_between.length){ toast('Enter a description, a valid amount, and at least one person.','error'); return; }
-  busy=true;el('add').disabled=true;el('add').textContent='Saving…';
-  const {error}=await db.from('expenses').insert([{description,amount:amountToStore,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId}]);
-  busy=false;el('add').disabled=false;el('add').textContent='＋ Add Shared Expense';
-  if(error){ toast('Could not save: '+error.message,'error'); return; }
-  saveLastPayer(paid_by);
-  toast(`${CAT_ICON[category]||'📦'} ${category} added ✓`,'success');
-  el('desc').value='';el('amount').value='';el('splitPreview').style.display='none';
-  el('currency').value=tripCurrency;el('category').value='Food & Drinks';
+    ? (currency==='INR' ? amount : amount*2.81)
+    : (currency==='INR' ? amount/2.81 : amount);
+
+  if(!amount||amount<=0){ toast('Enter an amount.','error'); return; }
+  if(!paid_by){ toast('Select who paid.','error'); return; }
+  if(!split_between.length){ toast('Select at least one person to split with.','error'); return; }
+
+  busy=true; el('add').disabled=true;
+  el('add').textContent = editMode ? 'Saving…' : 'Adding…';
+
+  if(editMode && editingId){
+    const {error}=await db.from('expenses').update({
+      description,amount:amountToStore,original_amount,currency,paid_by,split_between,category
+    }).eq('id',editingId);
+    busy=false; el('add').disabled=false;
+    if(error){ toast('Could not update: '+error.message,'error'); el('add').textContent='Save Changes'; return; }
+    toast('Expense updated ✓','success');
+    cancelEdit();
+  } else {
+    const {error}=await db.from('expenses').insert([{
+      description,amount:amountToStore,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId
+    }]);
+    busy=false; el('add').disabled=false; el('add').textContent='＋ Add Expense';
+    if(error){ toast('Could not save: '+error.message,'error'); return; }
+    saveLastPayer(paid_by);
+    toast(`${CAT_ICON[category]||'📦'} Added ✓`,'success');
+    resetAddForm();
+    switchTab('history');
+  }
   await loadExpenses();
-  switchTab('history');
+}
+
+/* ══════════════════════════════════════════
+   P1 — EDIT EXPENSE
+══════════════════════════════════════════ */
+function startEdit(id){
+  const e = expensesById[id];
+  if(!e){ toast('Expense not found.','error'); return; }
+
+  // Fill amount
+  el('amount').value = (e.original_amount!=null && e.original_amount>0) ? e.original_amount : e.amount;
+  if(el('currency')) el('currency').value = e.currency || tripCurrency;
+
+  // Set payer
+  setPayerPerson(e.paid_by);
+
+  // Set split
+  selectedSplit = Array.isArray(e.split_between)?[...e.split_between]:[...friends];
+  document.querySelectorAll('.ssel-btn').forEach(btn=>{
+    btn.classList.toggle('excluded',!selectedSplit.includes(btn.dataset.person));
+  });
+
+  // Set category
+  selectCategory(e.category||'Food & Drinks');
+
+  // Description + details section
+  el('desc').value = e.description||'';
+  if(!detailsOpen){ toggleDetails(); }
+
+  editMode  = true;
+  editingId = id;
+  el('add').textContent = 'Save Changes';
+  el('addFormTitle').textContent = '✏️ Edit Expense';
+  el('cancelEdit').style.display = 'block';
+
+  updateSplitPreview();
+  switchTab('add');
+  setTimeout(()=>el('amount')?.focus(),260);
+}
+
+function cancelEdit(){
+  editMode  = false;
+  editingId = null;
+  el('add').textContent = '＋ Add Expense';
+  el('addFormTitle').textContent = '＋ Add Expense';
+  el('cancelEdit').style.display = 'none';
+  resetAddForm();
+}
+
+/* ══════════════════════════════════════════
+   P1 — RECORD SETTLEMENT PAYMENT
+══════════════════════════════════════════ */
+async function recordSettlement(from, to, amount){
+  if(!confirm(`Mark ${from} → ${to} ${money(amount)} as paid?`)) return;
+  const {error}=await db.from('expenses').insert([{
+    description:`${from} paid ${to}`,
+    amount, original_amount:amount,
+    currency:tripCurrency,
+    paid_by:from, split_between:[to],
+    category:'Settlement',
+    trip_id:currentTripId
+  }]);
+  if(error){ toast('Could not record: '+error.message,'error'); return; }
+  toast(`Settlement recorded ✓`,'success');
+  await loadExpenses();
 }
 
 /* ══════════════════════════════════════════
@@ -1227,7 +1511,7 @@ let selectedPerson = (()=>{
 function selectPerson(name){ selectedPerson=name; localStorage.setItem('thaiTrip_selectedPerson',name); renderPersonalTab(); }
 
 function getPersonalData(person){
-  const myExpenses=expenses.filter(e=>Array.isArray(e.split_between)&&e.split_between.includes(person));
+  const myExpenses=expenses.filter(e=>Array.isArray(e.split_between)&&e.split_between.includes(person)&&e.category!=='Settlement');
   const myData=myExpenses.map(e=>({...e,myShare:Number(e.amount)/(Array.isArray(e.split_between)?e.split_between.length:1)}));
   const catTotals={};myData.forEach(e=>{const k=e.category||'Other';catTotals[k]=(catTotals[k]||0)+e.myShare});
   const myTotal=myData.reduce((s,e)=>s+e.myShare,0);
@@ -1326,7 +1610,8 @@ async function copySummary(){
   let debtors=friends.map(p=>({name:p,amount:-bal[p]})).filter(x=>x.amount>0.01);
   const transfers=[];
   for(const d of debtors){ if(d.amount<=0.01)continue; for(const c of creditors){ const n=Math.min(d.amount,c.amount); if(n>0.01){transfers.push({from:d.name,to:c.name,amount:n});d.amount-=n;c.amount-=n} } }
-  const cats={};expenses.forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
+  const cats={};
+  expenses.filter(e=>e.category!=='Settlement').forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
   const sortedCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   const now=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
   const fmt=n=>`฿${Number(n).toLocaleString('en-US',{maximumFractionDigits:0})}`;
