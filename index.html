@@ -983,10 +983,14 @@ function updateSplitPreview(){
   const checked = [...document.querySelectorAll('.person:checked')];
   const preview = el('splitPreview');
   if(!amtVal||amtVal<=0||!checked.length){ preview.style.display='none'; return; }
-  const amtTHB  = cur==='INR' ? amtVal/2.81 : amtVal;
-  const perHead = amtTHB / checked.length;
+  const amtBase = tripCurrency==='INR'
+    ? (cur==='INR' ? amtVal : amtVal*2.81)    // INR trip: keep INR or convert THB→INR
+    : (cur==='INR' ? amtVal/2.81 : amtVal);   // THB trip: convert INR→THB or keep THB
+  const perHead = amtBase / checked.length;
   el('spMain').textContent = `Each pays ${money(perHead)}${tripCurrency!=='INR'?'  (≈ '+moneyINR(perHead)+')':''}`;
-  el('spSub').textContent  = checked.length<3 ? `${checked.map(c=>c.value).join(' & ')} · ${checked.length}-way split` : '3-way equal split';
+  el('spSub').textContent  = checked.length <= 2
+    ? `${checked.map(c=>c.value).join(' & ')} · ${checked.length}-way split`
+    : `${checked.length}-way equal split`;
   preview.style.display='block';
 }
 
@@ -1181,11 +1185,15 @@ async function addExpense(){
   if(!currentTripId){ toast('No active trip yet. Admin needs to create one.','error'); return; }
   const description=el('desc').value.trim(),amount=Number(el('amount').value);
   const paid_by=el('payer').value,category=el('category').value,currency=el('currency').value;
-  const original_amount=amount,amount_thb=currency==='INR'?amount/2.81:amount;
+  const original_amount = amount;
+  // Store amount in the trip's base currency (not always THB)
+  const amountToStore = tripCurrency==='INR'
+    ? (currency==='INR' ? amount : amount*2.81)   // INR trip: store rupees
+    : (currency==='INR' ? amount/2.81 : amount);  // THB trip: store baht
   const split_between=[...document.querySelectorAll('.person:checked')].map(x=>x.value);
   if(!description||!Number.isFinite(amount)||amount<=0||!split_between.length){ toast('Enter a description, a valid amount, and at least one person.','error'); return; }
   busy=true;el('add').disabled=true;el('add').textContent='Saving…';
-  const {error}=await db.from('expenses').insert([{description,amount:amount_thb,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId}]);
+  const {error}=await db.from('expenses').insert([{description,amount:amountToStore,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId}]);
   busy=false;el('add').disabled=false;el('add').textContent='＋ Add Shared Expense';
   if(error){ toast('Could not save: '+error.message,'error'); return; }
   saveLastPayer(paid_by);
@@ -1282,8 +1290,7 @@ function renderPersonalTab(){
           <div class="exp-desc">${safe(e.description)}</div>
           <div class="exp-meta">
             ${iMePaid?`<span class="mbadge mbadge-${pClass(person)}">You paid</span>`:`<span class="mbadge mbadge-${pClass(e.paid_by)}">${safe(e.paid_by)} paid</span>`}
-            ${splitCount>1?`<span class="mbadge">${splitCount}-way split`:''}
-          </div>
+            ${splitCount>1?`<span class="mbadge">${splitCount}-way split</span>`:''}          </div>
           ${ts?`<div class="exp-time">${safe(ts)}</div>`:''}
         </div>
         <div class="exp-right">
