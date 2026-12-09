@@ -665,19 +665,16 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
       <div class="avatar-sel" id="payerSel"><!-- dynamic --></div>
     </div>
 
-    <!-- 4. DETAILS accordion (description + category) -->
-    <button class="btn-details" id="detailsToggle" onclick="toggleDetails()">
-      ＋ Add description &amp; category
-    </button>
-    <div id="detailsSection" style="display:none">
-      <div class="form-group" style="margin-top:14px">
-        <label class="field-label">Description <span style="font-weight:400;opacity:.45">(optional)</span></label>
-        <input id="desc" placeholder="Dinner, taxi, hotel…">
-      </div>
-      <div class="form-group">
-        <label class="field-label">Category</label>
-        <div class="cat-chips" id="catChips"><!-- dynamic --></div>
-      </div>
+    <!-- 4. DESCRIPTION (required) -->
+    <div class="form-group">
+      <label class="field-label">Description</label>
+      <input id="desc" placeholder="Dinner, taxi, hotel…">
+    </div>
+
+    <!-- 5. CATEGORY -->
+    <div class="form-group">
+      <label class="field-label">Category</label>
+      <div class="cat-chips" id="catChips"><!-- dynamic --></div>
     </div>
 
     <button class="btn-primary" id="add" onclick="addExpense()">＋ Add Expense</button>
@@ -1215,7 +1212,6 @@ function resetAddForm(){
   const last = localStorage.getItem('thaiTrip_lastPayer');
   setPayerPerson(friends.includes(last)?last:(friends[0]||''));
   selectCategory('Food & Drinks');
-  if(detailsOpen){ detailsOpen=false; el('detailsSection').style.display='none'; el('detailsToggle').textContent='＋ Add description & category'; }
 }
 
 function updateSplitPreview(){
@@ -1452,6 +1448,7 @@ async function addExpense(){
     : (currency==='INR' ? amount/2.81 : amount);
 
   if(!amount||amount<=0){ toast('Enter an amount.','error'); return; }
+  if(!description){ toast('Enter a description.','error'); return; }
   if(!paid_by){ toast('Select who paid.','error'); return; }
   if(!split_between.length){ toast('Select at least one person to split with.','error'); return; }
 
@@ -1503,9 +1500,8 @@ function startEdit(id){
   // Set category
   selectCategory(e.category||'Food & Drinks');
 
-  // Description + details section
+  // Description
   el('desc').value = e.description||'';
-  if(!detailsOpen){ toggleDetails(); }
 
   editMode  = true;
   editingId = id;
