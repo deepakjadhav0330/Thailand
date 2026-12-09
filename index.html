@@ -805,8 +805,8 @@ function moneyAlt(n){
   return '≈ '+moneyINR(n);
 }
 
-const CAT_ICON  = {"Food & Drinks":"🍜","Accommodation":"🏨","Transport":"🚕","Activities & Nightlife":"🎉","Shopping":"🛍️","Flights":"✈️","Health & Essentials":"💊","Settlement":"💸","Other":"📦"};
-const CAT_COLOR = {"Food & Drinks":"#f59e0b","Accommodation":"#a78bfa","Transport":"#22d3ee","Activities & Nightlife":"#ec4899","Shopping":"#34d399","Flights":"#60a5fa","Health & Essentials":"#fb7185","Settlement":"#64748b","Other":"#64748b"};
+const CAT_ICON  = {"Food & Drinks":"🍜","Accommodation":"🏨","Transport":"🚕","Activities & Nightlife":"🎉","Shopping":"🛍️","Flights":"✈️","Wine & Beer":"🍷","Settlement":"💸","Other":"📦"};
+const CAT_COLOR = {"Food & Drinks":"#f59e0b","Accommodation":"#a78bfa","Transport":"#22d3ee","Activities & Nightlife":"#ec4899","Shopping":"#34d399","Flights":"#60a5fa","Wine & Beer":"#c084fc","Settlement":"#64748b","Other":"#64748b"};
 
 /* ══════════════════════════════════════════
    TOASTS
@@ -920,7 +920,7 @@ function updateUIForTrip(trip){
   }).join('');
 
   // ── Build category chips (exclude Settlement — that's auto) ──
-  const CAT_SHORT = {"Food & Drinks":"🍜 Food","Accommodation":"🏨 Stay","Transport":"🚕 Transport","Activities & Nightlife":"🎉 Fun","Shopping":"🛍️ Shop","Flights":"✈️ Flights","Health & Essentials":"💊 Health","Other":"📦 Other"};
+  const CAT_SHORT = {"Food & Drinks":"🍜 Food","Accommodation":"🏨 Stay","Transport":"🚕 Transport","Activities & Nightlife":"🎉 Fun","Shopping":"🛍️ Shop","Flights":"✈️ Flights","Wine & Beer":"🍷 Wine & Beer","Other":"📦 Other"};
   el('catChips').innerHTML = Object.entries(CAT_SHORT).map(([cat,label])=>
     `<button class="cat-chip${cat===selectedCat?' active':''}" data-cat="${safe(cat)}" onclick="selectCategory('${safe(cat)}')">${safe(label)}</button>`
   ).join('');
