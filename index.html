@@ -581,7 +581,14 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
         <div class="trip-info-row">
           <span class="trip-name-badge" id="activeTripBadge">No active trip</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:12px" id="activeTripFriends"></div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px" id="activeTripFriends"></div>
+
+        <!-- End / Reopen trip -->
+        <div id="tripStatusRow" style="margin-bottom:10px">
+          <button class="btn-danger btn-sm" id="endTripBtn" onclick="endTrip()" style="display:none">🏁 End Trip & Start Settlement</button>
+          <div id="tripEndedBadge" style="display:none;padding:8px 12px;border-radius:var(--r-sm);background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.2);font-size:12px;font-weight:700;color:var(--emerald)">🏁 Trip ended · Settlement phase active</div>
+          <button class="btn-secondary btn-sm" id="reopenTripBtn" onclick="reopenTrip()" style="display:none;margin-top:6px">↩ Reopen Trip</button>
+        </div>
 
         <!-- New trip toggle -->
         <button class="btn-secondary btn-sm" onclick="toggleNewTripForm()" id="newTripToggle">🚀 Start New Trip</button>
@@ -754,6 +761,7 @@ let currentTripId   = null;
 let currentTripName = '';
 let viewingTripId   = null; // admin is browsing an archived trip
 let viewingArchive  = false;
+let tripEnded   = false; // true when admin has ended the trip (settlement phase)
 let tripCurrency    = 'THB'; // 'THB' or 'INR' — loaded from active trip
 
 /* ── Position-based color palette (supports up to 5 friends) ── */
@@ -939,12 +947,19 @@ function updateUIForTrip(trip){
 
 function updateAddGuard(){
   const hasTrip = !!currentTripId;
-  el('addForm').style.display  = (hasTrip && !viewingArchive) ? 'block' : 'none';
-  el('addGuard').style.display = (hasTrip && !viewingArchive) ? 'none'  : 'block';
+function updateAddGuard(){
+  const hasTrip = !!currentTripId;
+  const blocked = !hasTrip || viewingArchive || tripEnded;
+  el('addForm').style.display  = blocked ? 'none' : 'block';
+  el('addGuard').style.display = blocked ? 'block' : 'none';
   if(!hasTrip){
     el('addGuardIcon').textContent  = '🚀';
     el('addGuardTitle').textContent = 'No active trip';
     el('addGuardSub').textContent   = 'Ask the admin to create a new trip.';
+  } else if(tripEnded){
+    el('addGuardIcon').textContent  = '🏁';
+    el('addGuardTitle').textContent = 'Trip has ended';
+    el('addGuardSub').textContent   = 'No new expenses. Settle up and you\'re done!';
   } else if(viewingArchive){
     el('addGuardIcon').textContent  = '🔒';
     el('addGuardTitle').textContent = 'Archive view — read only';
@@ -964,11 +979,44 @@ async function loadActiveTrip(){
   currentTripName = data.name;
   friends         = data.friends || [];
   tripCurrency    = data.base_currency || 'THB';
+  tripEnded       = !!data.ended_at;
   viewingTripId   = null;
   viewingArchive  = false;
 
   updateUIForTrip(data);
   return true;
+}
+
+/* ══════════════════════════════════════════
+   END / REOPEN TRIP  (admin only)
+══════════════════════════════════════════ */
+async function endTrip(){
+  if(!isAdmin){ toast('Admin only.','error'); return; }
+  if(!currentTripId){ toast('No active trip.','error'); return; }
+  if(!confirm(`End "${currentTripName}"?\n\nNo new expenses will be allowed. Members will be able to mark settlements as paid.`)) return;
+  const {error}=await db.from('trips').update({ended_at:new Date().toISOString()}).eq('id',currentTripId);
+  if(error){ toast('Could not end trip: '+error.message,'error'); return; }
+  tripEnded = true;
+  toast('Trip ended. Settlement phase is now active.','success',5000);
+  updateAddGuard();
+  el('endTripBtn').style.display    = 'none';
+  el('tripEndedBadge').style.display= 'block';
+  el('reopenTripBtn').style.display = 'block';
+  render();
+}
+
+async function reopenTrip(){
+  if(!isAdmin){ toast('Admin only.','error'); return; }
+  if(!confirm(`Reopen "${currentTripName}"?\n\nExpenses can be added again. Settlement marking will be hidden.`)) return;
+  const {error}=await db.from('trips').update({ended_at:null}).eq('id',currentTripId);
+  if(error){ toast('Could not reopen trip: '+error.message,'error'); return; }
+  tripEnded = false;
+  toast('Trip reopened.','info');
+  updateAddGuard();
+  el('endTripBtn').style.display    = 'block';
+  el('tripEndedBadge').style.display= 'none';
+  el('reopenTripBtn').style.display = 'none';
+  render();
 }
 
 /* ══════════════════════════════════════════
@@ -1081,6 +1129,11 @@ async function refreshAuth(){
   if(isAdmin){
     el('activeTripBadge').textContent   = currentTripName || 'No active trip';
     el('activeTripFriends').textContent = friends.length ? friends.join(' · ') : '';
+    // Sync End Trip / Reopen buttons
+    const hasActive = !!currentTripId;
+    el('endTripBtn').style.display     = hasActive && !tripEnded ? 'block' : 'none';
+    el('tripEndedBadge').style.display = hasActive && tripEnded  ? 'block' : 'none';
+    el('reopenTripBtn').style.display  = hasActive && tripEnded  ? 'block' : 'none';
     await loadPastTrips();
   }
   render();
@@ -1328,7 +1381,10 @@ function render(){
         <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.to)}">${safe(t.to.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.to)}</span></div>
       </div>
       <div class="xfer-action-row">
-        <button class="btn-mark-paid" onclick="recordSettlement('${safe(t.from)}','${safe(t.to)}',${t.amount})">✓ Mark as paid</button>
+        ${tripEnded && !viewingArchive
+          ? `<button class="btn-mark-paid" onclick="recordSettlement('${safe(t.from)}','${safe(t.to)}',${t.amount})">✓ Mark as paid</button>`
+          : `<span style="font-size:11px;color:var(--muted)">End the trip to mark as paid</span>`
+        }
       </div>
     </div>`).join('');
 
@@ -1381,6 +1437,7 @@ function renderCategories(total){
 async function addExpense(){
   if(busy)return;
   if(viewingArchive){ toast('Switch back to current trip to add expenses.','error'); return; }
+  if(tripEnded){ toast('This trip has ended. No new expenses allowed.','error'); return; }
   if(!currentTripId){ toast('No active trip yet. Admin needs to create one.','error'); return; }
 
   const amount        = Number(el('amount').value);
