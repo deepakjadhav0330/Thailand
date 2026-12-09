@@ -493,6 +493,53 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
 .xfer-action-row{display:flex;justify-content:flex-end;padding:6px 0 0}
 
 /* ══════════════════════════════════════════
+   QUICK BALANCES (Home)
+══════════════════════════════════════════ */
+.bal-section-label{font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.bal-quick-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.bal-quick-row:last-child{border-bottom:0}
+.bal-quick-left{display:flex;align-items:center;gap:8px}
+.bal-quick-name{font-size:14px;font-weight:600}
+.bal-quick-amt{font-size:16px;font-weight:900;letter-spacing:-.6px}
+
+/* ══════════════════════════════════════════
+   SHARE PANEL (Home)
+══════════════════════════════════════════ */
+.share-row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.btn-share{width:auto;min-height:30px;padding:5px 14px;font-size:12px;font-weight:700;background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.22);color:var(--cyan);border-radius:99px;cursor:pointer;transition:all .18s;-webkit-tap-highlight-color:transparent}
+.btn-share:hover{background:rgba(34,211,238,.16)}
+.share-url-box{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 14px;font-size:11.5px;color:var(--muted2);word-break:break-all;margin:10px 0}
+.share-qr{display:block;width:160px;height:160px;border-radius:var(--r);margin:10px auto;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04)}
+.share-btns{display:flex;gap:8px;margin-top:4px}
+.share-btns .btn-secondary{flex:1;min-height:40px;font-size:13px}
+.share-btns .btn-primary{flex:1;min-height:40px;font-size:13px;margin-top:0}
+
+/* ══════════════════════════════════════════
+   SETTLEMENT WHY BREAKDOWN
+══════════════════════════════════════════ */
+.btn-why{width:auto;min-height:0;padding:3px 10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--muted2);border-radius:99px;cursor:pointer;transition:all .18s;flex-shrink:0}
+.btn-why:hover{background:rgba(255,255,255,.12);color:var(--text)}
+.xfer-detail{background:rgba(255,255,255,.03);border-radius:var(--r-sm);padding:10px 12px;margin:4px 0;animation:fadeInUp .2s ease both}
+.sd-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.sd-row:last-child{border-bottom:0}
+.sd-left{display:flex;align-items:center;gap:7px;min-width:72px}
+.sd-left span{font-size:13px;font-weight:700}
+.sd-nums{display:flex;gap:10px}
+.sd-col{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.sd-lbl{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.sd-val{font-size:12px;font-weight:800;color:var(--text)}
+
+/* ══════════════════════════════════════════
+   DAILY SPEND CHART
+══════════════════════════════════════════ */
+.daily-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.daily-row:last-child{border-bottom:0}
+.daily-lbl{font-size:11.5px;font-weight:700;color:var(--muted2);min-width:72px;white-space:nowrap}
+.daily-track{flex:1;height:8px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden}
+.daily-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan2),var(--cyan));transition:width .7s cubic-bezier(.34,1.56,.64,1)}
+.daily-amt{font-size:12px;font-weight:800;color:var(--emerald);min-width:68px;text-align:right;letter-spacing:-.3px}
+
+/* ══════════════════════════════════════════
    RESPONSIVE
 ══════════════════════════════════════════ */
 @media(max-width:520px){
@@ -553,8 +600,24 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
     <div class="tiles-grid">
       <div class="glass-tile"><span class="tile-icon">📅</span><div class="tile-label">Today's Spend</div><div class="tile-value" id="tileToday">฿0</div></div>
       <div class="glass-tile"><span class="tile-icon">🧾</span><div class="tile-label">Total Entries</div><div class="tile-value" id="entryCount">0</div></div>
-      <div class="glass-tile"><span class="tile-icon">👑</span><div class="tile-label">Top Payer</div><div class="tile-value" id="tileTopPayer">—</div></div>
-      <div class="glass-tile"><span class="tile-icon">📊</span><div class="tile-label">Biggest Category</div><div class="tile-value" id="tileBigCat">—</div></div>
+    </div>
+
+    <!-- Quick per-person balances -->
+    <div class="bal-section-label">Who owes what</div>
+    <div id="quickBalances"></div>
+
+    <!-- Share trip link -->
+    <div class="share-row">
+      <span style="font-size:11px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)">Trip Link</span>
+      <button class="btn-share" onclick="toggleSharePanel()">🔗 Share ↗</button>
+    </div>
+    <div id="sharePanel" style="display:none">
+      <div class="share-url-box" id="shareTripUrl"></div>
+      <img id="shareQr" class="share-qr" src="" alt="QR code for trip link">
+      <div class="share-btns">
+        <button class="btn-secondary" onclick="copyTripLink()">📋 Copy link</button>
+        <button class="btn-primary" onclick="shareTripLink()">📤 Share</button>
+      </div>
     </div>
 
     <!-- Admin panel -->
@@ -713,6 +776,12 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
 <!-- ══ PANEL: SPLIT ══════════════════════ -->
 <div class="tab-panel" id="panel-split" role="tabpanel" aria-labelledby="tab-split">
   <div class="card card-glow-violet"><h3>📊 Spending by Category</h3><div id="categoryBreakdown"><div class="empty"><span class="empty-icon">📊</span>No data yet.</div></div></div>
+
+  <div class="card">
+    <h3>📅 Daily Spend</h3>
+    <div id="dailyChart"><div class="empty"><span class="empty-icon">📅</span>No data yet.</div></div>
+  </div>
+
   <div class="card">
     <h3>⚖️ Settlement</h3>
     <div class="section-label">Who paid what</div><div id="personBreakdown"></div>
@@ -758,8 +827,14 @@ let currentTripId   = null;
 let currentTripName = '';
 let viewingTripId   = null; // admin is browsing an archived trip
 let viewingArchive  = false;
-let tripEnded   = false; // true when admin has ended the trip (settlement phase)
-let tripCurrency    = 'THB'; // 'THB' or 'INR' — loaded from active trip
+let tripEnded   = false;
+let tripCurrency    = 'THB';
+
+/* Settlement breakdown data — stored in renderPersonBreakdown, read by buildSettlementDetail */
+let _totalPaid  = {};
+let _totalShare = {};
+
+const APP_URL = 'https://deepakjadhav0330.github.io/Thailand/';
 
 /* ── Position-based color palette (supports up to 5 friends) ── */
 const PCLASSES = ['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9'];
@@ -1254,7 +1329,6 @@ function render(){
   const total = expenses.reduce((s,e)=>s+Number(e.amount),0);
   countUp(el('total'),total);
   el('rateDisplay').textContent='2.81';
-  // Show INR secondary line only for THB trips
   if(tripCurrency==='INR'){
     el('inr').style.display='none';
     el('heroRate').style.display='none';
@@ -1263,25 +1337,17 @@ function render(){
     el('heroRate').style.display='';
     el('inr').textContent='₹'+Math.round(total*2.81).toLocaleString('en-IN')+' estimated';
   }
-  el('inr').textContent='₹'+Math.round(total*2.81).toLocaleString('en-IN')+' estimated';
   el('entryCount').textContent=expenses.length;
   if(el('headerMiniVal')) el('headerMiniVal').textContent=money(total);
   updateBadge(); updateHeaderMini();
 
-  // Live tiles
+  // Today's spend tile (exclude settlements)
   const todayStr=new Date().toDateString();
-  const todayAmt=expenses.filter(e=>new Date(e.created_at).toDateString()===todayStr).reduce((s,e)=>s+Number(e.amount),0);
+  const todayAmt=expenses.filter(e=>new Date(e.created_at).toDateString()===todayStr&&e.category!=='Settlement').reduce((s,e)=>s+Number(e.amount),0);
   el('tileToday').textContent=todayAmt>0?money(todayAmt):'No spend today';
-  const paid=Object.fromEntries(friends.map(f=>[f,0]));
-  expenses.forEach(e=>{if(e.paid_by in paid) paid[e.paid_by]+=Number(e.amount)});
-  const topPayer=friends.length?friends.reduce((a,b)=>paid[a]>=paid[b]?a:b):null;
-  el('tileTopPayer').textContent=topPayer&&paid[topPayer]>0?`${topPayer} · ${money(paid[topPayer])}`:'—';
-  const cats={};
-  expenses.filter(e=>e.category!=='Settlement').forEach(e=>{const k=e.category||'Other';cats[k]=(cats[k]||0)+Number(e.amount)});
-  const bigCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
-  el('tileBigCat').textContent=bigCat?`${CAT_ICON[bigCat[0]]||'📦'} ${bigCat[0]}`:'—';
 
   renderCategories(total);
+  renderDailyChart();
 
   // Expense list — day grouped
   if(!expenses.length){
@@ -1344,6 +1410,7 @@ function render(){
     people.forEach(p=>{if(p in bal) bal[p]-=amount/people.length});
   });
   renderPersonBreakdown(bal);
+  renderQuickBalances(bal);
 
   // Settlement
   let creditors=friends.map(p=>({name:p,amount:bal[p]})).filter(x=>x.amount>0.01);
@@ -1358,14 +1425,16 @@ function render(){
   }
   el('settlement').innerHTML=!transfers.length
     ?`<div class="empty" style="padding:12px"><span class="empty-icon" style="font-size:26px">✅</span>Everyone is settled up!</div>`
-    :transfers.map(t=>`<div class="xfer-with-action">
+    :transfers.map((t,i)=>`<div class="xfer-with-action">
       <div class="xfer-row" style="border-bottom:0;padding-bottom:4px">
         <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.from)}">${safe(t.from.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.from)}</span></div>
         <span class="xfer-arrow">→</span>
         <div class="xfer-mid"><div class="xfer-line"></div><div class="xfer-badge">${money(t.amount)}${tripCurrency!=='INR'?`<small>${moneyINR(t.amount)}</small>`:''}</div><div class="xfer-line"></div></div>
         <span class="xfer-arrow">→</span>
         <div class="xfer-person"><div class="avatar av-sm av-${pClass(t.to)}">${safe(t.to.slice(0,2).toUpperCase())}</div><span class="xfer-name">${safe(t.to)}</span></div>
+        <button class="btn-why" onclick="toggleSettlementDetail(${i},'${safe(t.from)}','${safe(t.to)}')">Why?</button>
       </div>
+      <div class="xfer-detail" id="sd-${i}" style="display:none"></div>
       <div class="xfer-action-row">
         ${tripEnded && !viewingArchive
           ? `<button class="btn-mark-paid" onclick="recordSettlement('${safe(t.from)}','${safe(t.to)}',${t.amount})">✓ Mark as paid</button>`
@@ -1382,14 +1451,18 @@ function render(){
 ══════════════════════════════════════════ */
 function renderPersonBreakdown(bal){
   if(!expenses.length){ el('personBreakdown').innerHTML=`<div class="empty" style="padding:14px"><span class="empty-icon" style="font-size:24px">⚖️</span>Add expenses to see breakdown.</div>`; return; }
-  const totalPaid=Object.fromEntries(friends.map(f=>[f,0]));
+  const totalPaid =Object.fromEntries(friends.map(f=>[f,0]));
   const totalShare=Object.fromEntries(friends.map(f=>[f,0]));
-  expenses.forEach(e=>{
+  // Exclude settlement entries — show only real expense contributions
+  expenses.filter(e=>e.category!=='Settlement').forEach(e=>{
     const amount=Number(e.amount),people=Array.isArray(e.split_between)?e.split_between:[];
     if(!people.length)return;
     if(e.paid_by in totalPaid)totalPaid[e.paid_by]+=amount;
     people.forEach(p=>{if(p in totalShare)totalShare[p]+=amount/people.length});
   });
+  // Store for settlement "Why?" detail
+  _totalPaid  = totalPaid;
+  _totalShare = totalShare;
   el('personBreakdown').innerHTML=friends.map(p=>{
     const cls=pClass(p),net=bal[p],pos=net>=0;
     return `<div class="person-bkd">
@@ -1670,6 +1743,128 @@ async function copySummary(){
   txt+=`\n${'─'.repeat(36)}\nTrip Split · Made by DJ\n`;
   try{ await navigator.clipboard.writeText(txt); toast('Summary copied! 📋','success',4000); }
   catch(err){ prompt('Copy this summary:',txt); }
+}
+
+/* ══════════════════════════════════════════
+   P2.1 — QUICK BALANCE LIST (Home)
+══════════════════════════════════════════ */
+function renderQuickBalances(bal){
+  if(!expenses.length){
+    el('quickBalances').innerHTML=`<div style="font-size:13px;color:var(--muted);padding:4px 0">Add expenses to see balances.</div>`;
+    return;
+  }
+  el('quickBalances').innerHTML=friends.map(p=>{
+    const cls=pClass(p),net=bal[p],pos=net>=0;
+    return `<div class="bal-quick-row">
+      <div class="bal-quick-left">
+        <div class="avatar av-sm av-${cls}">${safe(p.slice(0,2).toUpperCase())}</div>
+        <span class="bal-quick-name">${safe(p)}</span>
+      </div>
+      <span class="bal-quick-amt ${pos?'bal-pos':'bal-neg'}">${pos?'+':'−'}${money(Math.abs(net))}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════
+   P2.3 — SETTLEMENT BREAKDOWN (Why?)
+══════════════════════════════════════════ */
+function toggleSettlementDetail(i, from, to){
+  const panel = el('sd-'+i);
+  if(!panel) return;
+  if(panel.style.display==='none'){
+    panel.innerHTML = buildSettlementDetail(from, to);
+    panel.style.display='block';
+  } else {
+    panel.style.display='none';
+  }
+}
+
+function buildSettlementDetail(from, to){
+  return [from, to].map(p=>{
+    const cls   = pClass(p);
+    const paid  = _totalPaid[p]  || 0;
+    const share = _totalShare[p] || 0;
+    const net   = paid - share;
+    const pos   = net >= 0;
+    return `<div class="sd-row">
+      <div class="sd-left">
+        <div class="avatar av-sm av-${cls}">${safe(p.slice(0,2).toUpperCase())}</div>
+        <span>${safe(p)}</span>
+      </div>
+      <div class="sd-nums">
+        <div class="sd-col"><span class="sd-lbl">Paid</span><span class="sd-val">${money(paid)}</span></div>
+        <div class="sd-col"><span class="sd-lbl">Share</span><span class="sd-val">${money(share)}</span></div>
+        <div class="sd-col"><span class="sd-lbl">Balance</span><span class="sd-val ${pos?'bal-pos':'bal-neg'}">${pos?'+':'−'}${money(Math.abs(net))}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════
+   P2.4 — SHARE TRIP LINK
+══════════════════════════════════════════ */
+function toggleSharePanel(){
+  const panel = el('sharePanel');
+  const qr    = el('shareQr');
+  const urlBox= el('shareTripUrl');
+  if(panel.style.display==='none'){
+    panel.style.display='block';
+    urlBox.textContent = APP_URL;
+    if(!qr.dataset.loaded){
+      qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(APP_URL)}&bgcolor=05101f&color=22d3ee&format=svg`;
+      qr.dataset.loaded = '1';
+    }
+  } else {
+    panel.style.display='none';
+  }
+}
+
+async function copyTripLink(){
+  try {
+    await navigator.clipboard.writeText(APP_URL);
+    toast('Trip link copied! 🔗','success');
+  } catch(e){
+    toast('Copy failed — link: '+APP_URL,'info',6000);
+  }
+}
+
+async function shareTripLink(){
+  if(navigator.share){
+    try {
+      await navigator.share({title:`${currentTripName} — Trip Split`,text:'Join our trip expenses!',url:APP_URL});
+    } catch(e){ /* user cancelled */ }
+  } else {
+    await copyTripLink();
+  }
+}
+
+/* ══════════════════════════════════════════
+   P2.5 — DAILY SPEND CHART
+══════════════════════════════════════════ */
+function renderDailyChart(){
+  const data = expenses.filter(e=>e.category!=='Settlement');
+  if(!data.length){
+    el('dailyChart').innerHTML=`<div class="empty"><span class="empty-icon">📅</span>No data yet.</div>`;
+    return;
+  }
+  const dayMap = new Map();
+  data.forEach(e=>{
+    const d   = new Date(e.created_at);
+    const key = d.toISOString().slice(0,10); // YYYY-MM-DD for sorting
+    const lbl = d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+    if(!dayMap.has(key)) dayMap.set(key,{lbl,total:0});
+    dayMap.get(key).total += Number(e.amount);
+  });
+  const days = [...dayMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+  const max  = Math.max(...days.map(([,d])=>d.total));
+  el('dailyChart').innerHTML = days.map(([,d])=>{
+    const pct = max>0 ? Math.round(d.total/max*100) : 0;
+    return `<div class="daily-row">
+      <div class="daily-lbl">${safe(d.lbl)}</div>
+      <div class="daily-track"><div class="daily-fill" style="width:${pct}%"></div></div>
+      <div class="daily-amt">${money(d.total)}</div>
+    </div>`;
+  }).join('');
 }
 
 /* ══════════════════════════════════════════
