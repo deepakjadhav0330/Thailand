@@ -3,11 +3,11 @@
    Provides offline caching for the app shell.
    Supabase API calls are never intercepted.
 ══════════════════════════════════════════ */
-const CACHE = 'trip-split-v2';
+const CACHE = 'trip-split-v3';
 const SHELL = [
   '/Thailand/',
   '/Thailand/index.html',
-  '/Thailand/icon.svg',
+  '/Thailand/icon-192.png',
   '/Thailand/manifest.json'
 ];
 
