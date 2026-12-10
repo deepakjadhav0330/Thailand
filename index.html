@@ -2035,12 +2035,22 @@ function renderDailyChart(){
    HAPTIC FEEDBACK
 ══════════════════════════════════════════ */
 function haptic(elem, style='light'){
-  // iOS doesn't support vibrate — use CSS pulse animation instead
+  // Vibration: works on Android, silently ignored on iOS
   if(navigator.vibrate) navigator.vibrate(style==='light'?10:style==='success'?[10,50,10]:style==='error'?[50,100,50]:10);
-  // Visual pulse for all platforms
+  // Audio click: best iOS alternative (30ms tone at low volume)
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const osc=ctx.createOscillator(), gain=ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = style==='error' ? 220 : 800;
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.03);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime+0.03);
+  }catch(e){}
+  // Visual pulse: works everywhere
   if(elem instanceof Element){
     elem.classList.remove('haptic-pulse');
-    void elem.offsetWidth; // reflow
+    void elem.offsetWidth;
     elem.classList.add('haptic-pulse');
     elem.addEventListener('animationend',()=>elem.classList.remove('haptic-pulse'),{once:true});
   }
