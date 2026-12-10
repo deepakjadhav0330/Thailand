@@ -1,0 +1,27 @@
+{
+  "name": "Trip Split",
+  "short_name": "Trip Split",
+  "description": "Shared expense tracker for group trips",
+  "start_url": "/Thailand/",
+  "scope": "/Thailand/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#05101f",
+  "theme_color": "#05101f",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": ["finance", "utilities"],
+  "screenshots": []
+}

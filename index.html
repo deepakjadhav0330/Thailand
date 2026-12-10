@@ -780,7 +780,7 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
     <!-- 4. DESCRIPTION (required) -->
     <div class="form-group">
       <label class="field-label">Description</label>
-      <input id="desc" placeholder="Dinner, taxi, hotel…">
+      <input id="desc" placeholder="Dinner, taxi, hotel…" oninput="handleDescInput()">
     </div>
 
     <!-- 5. CATEGORY -->
@@ -796,6 +796,12 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
 
 <!-- ══ PANEL: HISTORY ════════════════════ -->
 <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
+  <div class="filter-bar">
+    <input class="search-input" id="searchInput" placeholder="Search expenses…" oninput="filterExpenses()">
+    <div class="filter-chips-row" id="filterChipsRow">
+      <button class="f-chip active" data-filter="all" onclick="setPersonFilter('all')">All</button>
+    </div>
+  </div>
   <div class="card">
     <h3>📋 Expense History</h3>
     <div id="expenses"><div class="empty"><span class="empty-icon">🏖️</span>No expenses yet.</div></div>
@@ -893,6 +899,25 @@ let _totalShare = {};
 
 const APP_URL = 'https://deepakjadhav0330.github.io/Thailand/';
 
+/* ── Dynamic exchange rate (fetched on boot, fallback=2.81) ── */
+let EXCHANGE_RATE = 2.81;
+
+/* ── Offline support ── */
+let isOnline = navigator.onLine;
+
+/* ── Filter state ── */
+let filterPerson = 'all';
+let filterSearch = '';
+
+/* ── Trip budget ── */
+let currentBudget = null;
+
+/* ── Confetti tracking ── */
+let wasSettled = false;
+
+/* ── Auto-category tracking ── */
+let catManuallySet = false;
+
 /* ── Position-based color palette (supports up to 5 friends) ── */
 const PCLASSES = ['p0','p1','p2','p3','p4','p5','p6','p7','p8','p9'];
 
@@ -931,7 +956,7 @@ function money(n){
   return '฿'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 }
 /* moneyINR always returns ₹ (used for THB→INR conversion display) */
-const moneyINR = n => '₹'+Math.round(Number(n)*2.81).toLocaleString('en-IN');
+const moneyINR = n => '₹'+Math.round(Number(n)*EXCHANGE_RATE).toLocaleString('en-IN');
 /* moneyAlt returns secondary currency line, empty for INR trips */
 function moneyAlt(n){
   if(tripCurrency==='INR') return '';
@@ -1055,7 +1080,7 @@ function updateUIForTrip(trip){
   // ── Build category chips (exclude Settlement — that's auto) ──
   const CAT_SHORT = {"Food & Drinks":"🍜 Food","Accommodation":"🏨 Stay","Transport":"🚕 Transport","Activities & Nightlife":"🎉 Fun","Shopping":"🛍️ Shop","Flights":"✈️ Flights","Wine & Beer":"🍷 Wine & Beer","Other":"📦 Other"};
   el('catChips').innerHTML = Object.entries(CAT_SHORT).map(([cat,label])=>
-    `<button class="cat-chip${cat===selectedCat?' active':''}" data-cat="${safe(cat)}" onclick="selectCategory('${safe(cat)}')">${safe(label)}</button>`
+    `<button class="cat-chip${cat===selectedCat?' active':''}" data-cat="${safe(cat)}" onclick="selectCategory('${safe(cat)}',true)">${safe(label)}</button>`
   ).join('');
 
   // ── Set initial form state ──
@@ -1101,6 +1126,7 @@ async function loadActiveTrip(){
   tripCurrency    = data.base_currency || 'THB';
   tripEnded       = !!data.ended_at;
   currentTripPin  = data.admin_pin || null;
+  currentBudget   = data.budget || null;
   checkCoAdmin();
   viewingTripId   = null;
   viewingArchive  = false;
@@ -1257,6 +1283,7 @@ async function refreshAuth(){
     el('tripEndedBadge').style.display = hasActive && tripEnded  ? 'block' : 'none';
     el('reopenTripBtn').style.display  = hasActive && tripEnded  ? 'block' : 'none';
     // Sync PIN display
+    if(el('budgetInput') && currentBudget) el('budgetInput').value=currentBudget;
     el('pinCurrentDisplay').textContent = currentTripPin
       ? `PIN active: ${'•'.repeat(currentTripPin.length)} · Friends with this PIN can edit`
       : 'No PIN set · Friends cannot unlock edit access';
@@ -1321,7 +1348,8 @@ function setPayerPerson(name){
   });
 }
 
-function selectCategory(cat){
+function selectCategory(cat, manual=false){
+  if(manual) catManuallySet=true;
   selectedCat = cat;
   document.querySelectorAll('.cat-chip').forEach(chip=>{
     chip.classList.toggle('active',chip.dataset.cat===cat);
@@ -1341,6 +1369,7 @@ function resetAddForm(){
   const last = localStorage.getItem('thaiTrip_lastPayer');
   setPayerPerson(friends.includes(last)?last:(friends[0]||''));
   selectCategory('Food & Drinks');
+  catManuallySet=false;
 }
 
 function updateSplitPreview(){
@@ -1350,7 +1379,7 @@ function updateSplitPreview(){
   const preview = el('splitPreview');
   if(!amtVal||amtVal<=0||!checked.length){ preview.style.display='none'; return; }
   const amtBase = tripCurrency==='INR'
-    ? (cur==='INR' ? amtVal : amtVal*2.81)
+    ? (cur==='INR' ? amtVal : amtVal*EXCHANGE_RATE)
     : (cur==='INR' ? amtVal/2.81 : amtVal);
   const perHead = amtBase / checked.length;
   el('spMain').textContent = `Each pays ${money(perHead)}${tripCurrency!=='INR'?'  (≈ '+moneyINR(perHead)+')':''}`;
@@ -1399,11 +1428,12 @@ function render(){
   } else {
     el('inr').style.display='';
     el('heroRate').style.display='';
-    el('inr').textContent='₹'+Math.round(total*2.81).toLocaleString('en-IN')+' estimated';
+    el('inr').textContent='₹'+Math.round(total*EXCHANGE_RATE).toLocaleString('en-IN')+' estimated';
   }
   el('entryCount').textContent=expenses.length;
   if(el('headerMiniVal')) el('headerMiniVal').textContent=money(total);
   updateBadge(); updateHeaderMini();
+  buildFilterChips();
 
   // Today's spend tile (exclude settlements)
   const todayStr=new Date().toDateString();
@@ -1412,6 +1442,7 @@ function render(){
 
   renderCategories(total);
   renderDailyChart();
+  renderBudget(total);
 
   // Expense list — day grouped
   if(!expenses.length){
@@ -1507,6 +1538,11 @@ function render(){
       </div>
     </div>`).join('');
 
+  // Confetti when everyone settles up
+  const nowSettled = transfers.length===0 && expenses.filter(e=>e.category!=='Settlement').length>0;
+  if(nowSettled && !wasSettled){ launchConfetti(); haptic([50,100,50,100,200]); }
+  wasSettled = nowSettled;
+
   if(currentTab==='mine') renderPersonalTab();
   // P3.1 — trip complete card in Split tab
   const tcc = el('tripCompleteCard');
@@ -1574,13 +1610,23 @@ async function addExpense(){
   const split_between = [...selectedSplit];
   const original_amount = amount;
   const amountToStore = tripCurrency==='INR'
-    ? (currency==='INR' ? amount : amount*2.81)
+    ? (currency==='INR' ? amount : amount*EXCHANGE_RATE)
     : (currency==='INR' ? amount/2.81 : amount);
 
-  if(!amount||amount<=0){ toast('Enter an amount.','error'); return; }
+  if(!amount||amount<=0){ toast('Enter an amount.','error'); haptic([50,100,50]); return; }
   if(!description){ toast('Enter a description.','error'); return; }
   if(!paid_by){ toast('Select who paid.','error'); return; }
   if(!split_between.length){ toast('Select at least one person to split with.','error'); return; }
+
+  // Handle offline
+  if(!isOnline && !editMode){
+    const qKey='thaiTrip_offlineQueue';
+    const q=JSON.parse(localStorage.getItem(qKey)||'[]');
+    q.push({description,amount:amountToStore,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId});
+    localStorage.setItem(qKey,JSON.stringify(q));
+    toast('Saved offline ☁️ — will sync when reconnected','info',5000);
+    haptic(10); resetAddForm(); switchTab('history'); return;
+  }
 
   busy=true; el('add').disabled=true;
   el('add').textContent = editMode ? 'Saving…' : 'Adding…';
@@ -1601,6 +1647,7 @@ async function addExpense(){
     if(error){ toast('Could not save: '+error.message,'error'); return; }
     saveLastPayer(paid_by);
     toast(`${CAT_ICON[category]||'📦'} Added ✓`,'success');
+    haptic(10);
     resetAddForm();
     switchTab('history');
   }
@@ -1719,10 +1766,10 @@ function renderPersonalTab(){
   }
   const{myData,catTotals,myTotal,myFronted}=getPersonalData(person);
   const sortedCats=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
-  el('mineTotal').textContent    = tripCurrency==='INR' ? money(myTotal) : '₹'+Math.round(myTotal*2.81).toLocaleString('en-IN');
+  el('mineTotal').textContent    = tripCurrency==='INR' ? money(myTotal) : '₹'+Math.round(myTotal*EXCHANGE_RATE).toLocaleString('en-IN');
   el('mineTotalSub').textContent = tripCurrency==='INR' ? '' : money(myTotal);
   el('mineExpCount').textContent = myData.length;
-  el('mineFronted').textContent  = tripCurrency==='INR' ? money(myFronted) : '₹'+Math.round(myFronted*2.81).toLocaleString('en-IN');
+  el('mineFronted').textContent  = tripCurrency==='INR' ? money(myFronted) : '₹'+Math.round(myFronted*EXCHANGE_RATE).toLocaleString('en-IN');
   el('mineTopCat').textContent=sortedCats.length?`${CAT_ICON[sortedCats[0][0]]||'📦'} ${sortedCats[0][0]}`:'—';
   const eyebrow=document.querySelector('.mine-eyebrow');
   if(eyebrow) eyebrow.textContent=`${person}'s share of trip expenses`;
@@ -1732,7 +1779,7 @@ function renderPersonalTab(){
     ?`<div class="empty" style="padding:14px">No data for ${safe(person)}.</div>`
     :sortedCats.map(([cat,amt])=>{
       const pct=myTotal>0?Math.round(amt/myTotal*100):0;
-      const catAmt = tripCurrency==='INR' ? money(amt) : '₹'+Math.round(amt*2.81).toLocaleString('en-IN');
+      const catAmt = tripCurrency==='INR' ? money(amt) : '₹'+Math.round(amt*EXCHANGE_RATE).toLocaleString('en-IN');
       const icon=CAT_ICON[cat]||'📦',color=CAT_COLOR[cat]||'#64748b';
       return `<div class="cat-row"><span class="cat-emoji">${safe(icon)}</span><span class="cat-name">${safe(cat)}</span><div class="cat-track"><div class="cat-fill" style="width:${pct}%;background:linear-gradient(90deg,${color}88,${color})"></div></div><span class="cat-pct">${pct}%</span><span class="cat-amt">${catAmt}</span></div>`;
     }).join('');
@@ -1747,9 +1794,9 @@ function renderPersonalTab(){
     items.forEach(e=>{
       const cat=e.category||'Other',catColor=CAT_COLOR[cat]||'#64748b',catIcon=CAT_ICON[cat]||'📦';
       const iMePaid=e.paid_by===person;
-      const shareDisplay    = tripCurrency==='INR' ? money(e.myShare) : '₹'+Math.round(e.myShare*2.81).toLocaleString('en-IN');
+      const shareDisplay    = tripCurrency==='INR' ? money(e.myShare) : '₹'+Math.round(e.myShare*EXCHANGE_RATE).toLocaleString('en-IN');
       const shareSubDisplay = tripCurrency==='INR' ? '' : money(e.myShare);
-      const totalDisplay    = tripCurrency==='INR' ? money(Number(e.amount)) : '₹'+Math.round(Number(e.amount)*2.81).toLocaleString('en-IN');
+      const totalDisplay    = tripCurrency==='INR' ? money(Number(e.amount)) : '₹'+Math.round(Number(e.amount)*EXCHANGE_RATE).toLocaleString('en-IN');
       const splitCount=Array.isArray(e.split_between)?e.split_between.length:1,ts=e.created_at?relativeTime(e.created_at):'';
       html+=`<div class="exp-item" style="animation-delay:${idx*.04}s">
         <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
@@ -1798,7 +1845,7 @@ async function copySummary(){
   const sortedCats=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   const now=new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
   const fmt=n=>`฿${Number(n).toLocaleString('en-US',{maximumFractionDigits:0})}`;
-  const fmtINR=n=>`₹${Math.round(n*2.81).toLocaleString('en-IN')}`;
+  const fmtINR=n=>`₹${Math.round(n*EXCHANGE_RATE).toLocaleString('en-IN')}`;
   let txt=`✈️ ${currentTripName} — Split Summary\nGenerated: ${now}\n${'─'.repeat(36)}\n\n`;
   txt+=`💰 TOTAL: ${fmt(total)}  (≈ ${fmtINR(total)})\n\n👤 WHO PAID WHAT\n`;
   friends.forEach(p=>{ const net=bal[p],tag=net>=0.01?`gets back ${fmt(net)}`:net<=-0.01?`owes ${fmt(-net)}`:'settled'; txt+=`   ${p.padEnd(10)} Paid ${fmt(paid[p])}  Share ${fmt(share[p])}  → ${tag}\n`; });
@@ -1934,6 +1981,251 @@ function renderDailyChart(){
   }).join('');
 }
 
+
+/* ══════════════════════════════════════════
+   HAPTIC FEEDBACK
+══════════════════════════════════════════ */
+function haptic(p=10){ if(navigator.vibrate) navigator.vibrate(p); }
+
+/* ══════════════════════════════════════════
+   CONFETTI  (canvas-based, no library)
+══════════════════════════════════════════ */
+function launchConfetti(){
+  const cv=document.createElement('canvas');
+  cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9997';
+  document.body.appendChild(cv);
+  const ctx=cv.getContext('2d');
+  cv.width=window.innerWidth; cv.height=window.innerHeight;
+  const cols=['#22d3ee','#a78bfa','#fbbf24','#34d399','#fb7185'];
+  const pieces=Array.from({length:130},()=>({
+    x:Math.random()*cv.width, y:-20,
+    r:Math.random()*5+2,
+    vx:Math.random()*5-2.5, vy:Math.random()*3+2,
+    color:cols[Math.floor(Math.random()*cols.length)],
+    opacity:1
+  }));
+  let done=0;
+  (function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    pieces.forEach(p=>{
+      ctx.globalAlpha=Math.max(p.opacity,0);
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=p.color; ctx.fill();
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.06; p.opacity-=0.009;
+      if(p.opacity<=0){ p.opacity=1; p.x=Math.random()*cv.width; p.y=-20; done++; }
+    });
+    ctx.globalAlpha=1;
+    if(done<180) requestAnimationFrame(draw); else cv.remove();
+  })();
+}
+
+/* ══════════════════════════════════════════
+   LIVE EXCHANGE RATE
+══════════════════════════════════════════ */
+async function fetchExchangeRate(){
+  if(tripCurrency!=='THB') return; // only needed for THB trips
+  try{
+    const r=await fetch('https://api.exchangerate-api.com/v4/latest/THB',
+      {signal:AbortSignal.timeout(6000)});
+    const d=await r.json();
+    const rate=d.rates?.INR;
+    if(rate&&rate>0){
+      EXCHANGE_RATE=parseFloat(rate.toFixed(2));
+      if(el('rateDisplay')) el('rateDisplay').textContent=EXCHANGE_RATE;
+    }
+  }catch(e){/* keep fallback */}
+}
+
+/* ══════════════════════════════════════════
+   AUTO-CATEGORISE FROM DESCRIPTION
+══════════════════════════════════════════ */
+const AUTO_CAT={
+  'Transport':              /\b(uber|ola|taxi|cab|auto|rickshaw|bus|train|flight|airport|petrol|fuel|toll|metro|rapido|rapido|meru|bluedart|redbus|irctc|driver)\b/i,
+  'Food & Drinks':          /\b(dinner|lunch|breakfast|food|eat|restaurant|cafe|snack|biryani|pizza|burger|chai|coffee|tea|dosa|thali|meal|hungry|brunch|dhaba|swiggy|zomato|maggi|noodle|rice|curry)\b/i,
+  'Accommodation':          /\b(hotel|hostel|airbnb|resort|room|stay|check.?in|night|oyo|makemytrip|booking|lodge|inn|villa|guesthouse)\b/i,
+  'Wine & Beer':            /\b(beer|wine|alcohol|drink|bar|pub|whisky|rum|vodka|cocktail|shots|booze|spirits|liquor|brewery|winery|taproom)\b/i,
+  'Activities & Nightlife': /\b(club|disco|party|show|ticket|movie|trek|ride|activity|fun|night|game|sport|beach|swim|surf|dive|kayak|zip|parasail|waterpark)\b/i,
+  'Shopping':               /\b(shop|market|mall|buy|purchase|clothes|dress|shoes|gift|souvenir|bazaar|store|outlet)\b/i,
+  'Flights':                /\b(flight|plane|fly|aircraft|airline|airfare|indigo|spicejet|airindia|vistara|goair|boarding|baggage)\b/i,
+};
+
+function autoCategory(desc){
+  if(!desc) return null;
+  for(const [cat,re] of Object.entries(AUTO_CAT)){
+    if(re.test(desc)) return cat;
+  }
+  return null;
+}
+
+function handleDescInput(){
+  updateSplitPreview();
+  if(!catManuallySet){
+    const suggested=autoCategory(el('desc').value);
+    if(suggested) selectCategory(suggested);
+  }
+}
+
+/* ══════════════════════════════════════════
+   OFFLINE SUPPORT
+══════════════════════════════════════════ */
+function updateOnlineStatus(){
+  const banner=el('offlineBanner');
+  if(banner) banner.classList.toggle('show',!isOnline);
+  const dot=document.querySelector('.live-dot');
+  if(dot){
+    dot.style.background = isOnline?'var(--emerald)':'var(--amber)';
+    dot.style.boxShadow  = isOnline?'0 0 6px var(--emerald)':'0 0 6px var(--amber)';
+  }
+}
+
+async function flushOfflineQueue(){
+  const queue=JSON.parse(localStorage.getItem('thaiTrip_offlineQueue')||'[]');
+  if(!queue.length) return;
+  let synced=0; const failed=[];
+  for(const exp of queue){
+    const {error}=await db.from('expenses').insert([exp]);
+    if(error) failed.push(exp); else synced++;
+  }
+  localStorage.setItem('thaiTrip_offlineQueue',JSON.stringify(failed));
+  if(synced>0){
+    toast(`${synced} offline expense${synced>1?'s':''} synced ✓`,'success',4000);
+    await loadExpenses();
+  }
+}
+
+window.addEventListener('online',()=>{ isOnline=true; updateOnlineStatus(); flushOfflineQueue(); });
+window.addEventListener('offline',()=>{ isOnline=false; updateOnlineStatus(); toast('You\'re offline. Expenses will sync when back online.','info',5000); });
+
+/* ══════════════════════════════════════════
+   EXPENSE FILTER + SEARCH
+══════════════════════════════════════════ */
+function setPersonFilter(person){
+  filterPerson=person;
+  document.querySelectorAll('.f-chip').forEach(c=>c.classList.toggle('active',c.dataset.filter===person));
+  renderFilteredExpenses();
+}
+
+function filterExpenses(){
+  filterSearch=el('searchInput')?.value?.toLowerCase()||'';
+  renderFilteredExpenses();
+}
+
+function renderFilteredExpenses(){
+  const q=filterSearch, p=filterPerson;
+  const filtered=expenses.filter(e=>{
+    const matchPerson = p==='all' || e.paid_by===p || (Array.isArray(e.split_between)&&e.split_between.includes(p));
+    const matchSearch = !q || (e.description||'').toLowerCase().includes(q) || (e.category||'').toLowerCase().includes(q) || (e.paid_by||'').toLowerCase().includes(q);
+    return matchPerson && matchSearch;
+  });
+  // Re-render only the expense list pane
+  renderExpenseListItems(filtered);
+}
+
+function renderExpenseListItems(list){
+  if(!list.length){ el('expenses').innerHTML=`<div class="empty"><span class="empty-icon">🔍</span>No matching expenses.</div>`; return; }
+  const groups=new Map();
+  list.forEach(e=>{const key=dayKey(e.created_at);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(e)});
+  let html='',idx=0;
+  groups.forEach((items,day)=>{
+    html+=`<div class="day-header">${safe(day)}</div>`;
+    items.forEach(e=>{
+      const cat=e.category||'Other';
+      const catColor=CAT_COLOR[cat]||'#64748b',catIcon=CAT_ICON[cat]||'📦';
+      const pCls=pClass(e.paid_by);
+      const split=Array.isArray(e.split_between)?e.split_between:[];
+      const isSettlement=e.category==='Settlement';
+      const isRecent=Date.now()-new Date(e.created_at).getTime()<10*60*1000;
+      const canEdit=(isAdmin||isCoAdmin||isRecent)&&!isSettlement&&!viewingArchive;
+      const editBtn=canEdit?`<button class="btn-edit" onclick="startEdit(${e.id})">✏️</button>`:'';
+      const delBtn=(isAdmin||isCoAdmin)&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
+      let amtLine,subLine;
+      if(tripCurrency==='INR'){const rupees=e.currency==='INR'&&e.original_amount!=null?Number(e.original_amount):Number(e.amount);amtLine='₹'+rupees.toLocaleString('en-IN',{maximumFractionDigits:2});subLine='';}
+      else if(e.currency==='INR'&&e.original_amount!=null){amtLine=`₹${Number(e.original_amount).toLocaleString('en-IN',{maximumFractionDigits:2})}`;subLine=`≈ ${money(Number(e.amount))}`; }
+      else{amtLine=money(Number(e.amount));subLine=`≈ ${moneyINR(Number(e.amount))}`;}
+      const ts=e.created_at?relativeTime(e.created_at):'';
+      html+=`<div class="exp-item${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
+        <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
+        <div class="exp-body">${delBtn}${editBtn}<div class="exp-desc">${safe(e.description||e.category||'Expense')}</div><div class="exp-meta"><span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>${split.map(p=>`<span class="mbadge mbadge-${pClass(p)}">${safe(p)}</span>`).join('')}</div>${ts?`<div class="exp-time">${safe(ts)}</div>`:''}</div>
+        <div class="exp-right"><div class="exp-amount">${amtLine}</div><div class="exp-amount-sub">${subLine}</div></div>
+      </div>`;
+      idx++;
+    });
+  });
+  el('expenses').innerHTML=html;
+  requestAnimationFrame(()=>addSwipeToDelete(el('expenses')));
+}
+
+function buildFilterChips(){
+  const row=el('filterChipsRow');
+  if(!row||!friends.length) return;
+  row.innerHTML=`<button class="f-chip${filterPerson==='all'?' active':''}" data-filter="all" onclick="setPersonFilter('all')">All</button>`
+    +friends.map(f=>`<button class="f-chip${filterPerson===f?' active':''}" data-filter="${safe(f)}" onclick="setPersonFilter('${safe(f)}')">${safe(f)}</button>`).join('');
+}
+
+/* ══════════════════════════════════════════
+   TRIP BUDGET
+══════════════════════════════════════════ */
+function renderBudget(total){
+  if(!currentBudget||currentBudget<=0){ el('budgetSection').style.display='none'; return; }
+  el('budgetSection').style.display='block';
+  const pct=Math.min(total/currentBudget*100,100);
+  const fill=el('budgetFill');
+  fill.style.width=pct+'%';
+  fill.className='budget-fill'+(pct>=100?' over':pct>=80?' warn':'');
+  const rem=currentBudget-total;
+  el('budgetRemaining').textContent=rem>=0?money(rem)+' left':'Over by '+money(-rem);
+  el('budgetRemaining').style.color=rem>=0?'var(--emerald)':'var(--rose)';
+  el('budgetSpent').textContent=money(total)+' spent';
+  el('budgetTotal').textContent='of '+money(currentBudget)+' budget';
+}
+
+async function saveBudget(){
+  if(!isAdmin){ toast('Admin only.','error'); return; }
+  const val=Number(el('budgetInput').value);
+  if(!val||val<=0){ toast('Enter a valid budget amount.','error'); return; }
+  const {error}=await db.from('trips').update({budget:val}).eq('id',currentTripId);
+  if(error){ toast('Could not save budget: '+error.message,'error'); return; }
+  currentBudget=val;
+  el('budgetInput').value='';
+  toast('Budget saved ✓','success');
+  render();
+}
+
+/* ══════════════════════════════════════════
+   SWIPE TO DELETE  (admin/co-admin only)
+══════════════════════════════════════════ */
+function addSwipeToDelete(container){
+  if(!isAdmin&&!isCoAdmin) return;
+  container.querySelectorAll('.exp-item:not(.is-settlement)').forEach(item=>{
+    let startX=0,startY=0,dragging=false;
+    item.addEventListener('touchstart',e=>{
+      startX=e.touches[0].clientX; startY=e.touches[0].clientY; dragging=false;
+    },{passive:true});
+    item.addEventListener('touchmove',e=>{
+      const dx=e.touches[0].clientX-startX;
+      const dy=Math.abs(e.touches[0].clientY-startY);
+      if(!dragging&&Math.abs(dx)<8&&dy<8) return;
+      if(dx<0&&dy<Math.abs(dx)){
+        dragging=true;
+        const t=Math.max(dx,-120);
+        item.style.cssText=`transform:translateX(${t}px);transition:none;background:rgba(239,68,68,${Math.min(-t/120,.22)})`;
+      }
+    },{passive:true});
+    item.addEventListener('touchend',e=>{
+      if(!dragging) return;
+      const dx=e.changedTouches[0].clientX-startX;
+      item.style.transition='all .22s ease';
+      if(dx<-70){
+        const btn=item.querySelector('.btn-del');
+        if(btn){ item.style.cssText='transform:translateX(-110%);opacity:0;transition:all .22s ease'; setTimeout(()=>btn.click(),220); }
+        else { item.style.cssText='transform:translateX(0);background:'; }
+      } else {
+        item.style.cssText='transform:translateX(0);background:;transition:all .22s ease';
+      }
+    });
+  });
+}
+
 /* ══════════════════════════════════════════
    P3.2 — CO-ADMIN PIN
 ══════════════════════════════════════════ */
@@ -2012,7 +2304,17 @@ async function clearAdminPin(){
    REALTIME + BOOT
 ══════════════════════════════════════════ */
 db.channel('trip-expenses')
-  .on('postgres_changes',{event:'*',schema:'public',table:'expenses'},loadExpenses)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'expenses'},payload=>{
+    // Activity toast when another device adds an expense
+    const e=payload.new;
+    if(e&&e.paid_by){
+      const icon=CAT_ICON[e.category]||'📦';
+      toast(`${icon} ${safe(e.paid_by)} added ${money(e.amount)}`,'info',4000);
+    }
+    loadExpenses();
+  })
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'expenses'},loadExpenses)
+  .on('postgres_changes',{event:'DELETE',schema:'public',table:'expenses'},loadExpenses)
   .subscribe();
 
 db.auth.onAuthStateChange(()=>{ setTimeout(refreshAuth,0); });
@@ -2022,6 +2324,8 @@ async function boot(){
   restoreLastPayer();
   await refreshAuth();
   await loadExpenses();
+  fetchExchangeRate();
+  updateOnlineStatus();
 
   // Init Mine tab selector sync
   document.querySelectorAll('.psel-btn').forEach(btn=>{
