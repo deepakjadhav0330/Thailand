@@ -561,6 +561,37 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
 .daily-amt{font-size:12px;font-weight:800;color:var(--emerald);min-width:68px;text-align:right;letter-spacing:-.3px}
 
 /* ══════════════════════════════════════════
+   OFFLINE BANNER
+══════════════════════════════════════════ */
+.offline-banner{display:none;align-items:center;gap:8px;padding:9px 16px;background:rgba(251,191,36,.1);border-bottom:1px solid rgba(251,191,36,.2);font-size:12.5px;font-weight:600;color:var(--amber);position:relative;z-index:10}
+.offline-banner.show{display:flex}
+
+/* ══════════════════════════════════════════
+   TRIP BUDGET BAR
+══════════════════════════════════════════ */
+.budget-wrap{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.budget-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.budget-track{height:8px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.budget-fill{height:100%;border-radius:99px;transition:width .6s cubic-bezier(.34,1.56,.64,1);background:linear-gradient(90deg,var(--emerald),var(--cyan))}
+.budget-fill.warn{background:linear-gradient(90deg,var(--amber),#f97316)}
+.budget-fill.over{background:linear-gradient(90deg,var(--rose),#ef4444)}
+.budget-footer{display:flex;justify-content:space-between;margin-top:5px;font-size:11px}
+
+/* ══════════════════════════════════════════
+   SEARCH + FILTER DROPDOWN
+══════════════════════════════════════════ */
+.filter-bar{margin-bottom:14px}
+.search-input{min-height:44px;padding:10px 16px 10px 40px;border-radius:var(--r-sm);border:1px solid var(--border);background:rgba(0,0,0,.3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.44 1.406a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z'/%3E%3C/svg%3E") no-repeat 14px center;color:var(--text);font:500 14px/1 Inter,sans-serif;outline:none;transition:border-color .2s,box-shadow .2s}
+.search-input:focus{border-color:var(--cyan2);box-shadow:0 0 0 3px rgba(6,182,212,.12)}
+
+/* ══════════════════════════════════════════
+   HAPTIC PULSE ANIMATION
+   (iOS doesn't support navigator.vibrate — visual fallback)
+══════════════════════════════════════════ */
+@keyframes hapticPulse{0%{transform:scale(1)}30%{transform:scale(.96)}70%{transform:scale(1.02)}100%{transform:scale(1)}}
+.haptic-pulse{animation:hapticPulse .28s ease both !important}
+
+/* ══════════════════════════════════════════
    RESPONSIVE
 ══════════════════════════════════════════ */
 @media(max-width:520px){
@@ -593,6 +624,9 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
 </div>
 
 <!-- ══ HEADER ═════════════════════════════ -->
+<div class="offline-banner" id="offlineBanner">
+  ☁️ <span>Offline — expenses will sync when reconnected</span>
+</div>
 <header class="site-header">
   <div class="header-row">
     <div class="header-left">
@@ -618,7 +652,14 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
     <div class="hero-rate" id="heroRate">🇹🇭 Fixed rate: ฿1 = ₹<span id="rateDisplay">2.81</span></div>
     <div class="status-pill"><span class="live-dot"></span><span id="status">Connecting…</span></div>
 
-    <div class="tiles-grid">
+    <!-- Trip budget progress (shown when budget is set) -->
+  <div class="budget-wrap" id="budgetSection" style="display:none">
+    <div class="budget-header"><span class="card-eyebrow" style="margin:0">Trip Budget</span><span id="budgetRemaining" style="font-size:12px;font-weight:800"></span></div>
+    <div class="budget-track"><div class="budget-fill" id="budgetFill" style="width:0%"></div></div>
+    <div class="budget-footer"><span id="budgetSpent" style="color:var(--muted2)"></span><span id="budgetTotal" style="color:var(--muted)"></span></div>
+  </div>
+
+  <div class="tiles-grid">
       <div class="glass-tile"><span class="tile-icon">📅</span><div class="tile-label">Today's Spend</div><div class="tile-value" id="tileToday">฿0</div></div>
       <div class="glass-tile"><span class="tile-icon">🧾</span><div class="tile-label">Total Entries</div><div class="tile-value" id="entryCount">0</div></div>
     </div>
@@ -715,6 +756,14 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
           <div id="pastTripsList"></div>
         </div>
 
+        <!-- Trip Budget input -->
+        <div class="trip-mgmt-divider"></div>
+        <div class="card-eyebrow" style="margin-bottom:8px">Trip Budget</div>
+        <div style="display:flex;gap:8px">
+          <input id="budgetInput" type="number" inputmode="decimal" min="0" step="100" placeholder="Set total budget (optional)" style="min-height:40px;flex:1;font-size:14px">
+          <button class="btn-secondary" onclick="saveBudget()" style="width:auto;min-height:40px;padding:0 14px;font-size:13px">Save</button>
+        </div>
+
         <!-- Co-Admin PIN management -->
         <div class="trip-mgmt-divider"></div>
         <div class="card-eyebrow" style="margin-bottom:8px">Co-Admin PIN</div>
@@ -796,11 +845,11 @@ input.pin-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:600;o
 
 <!-- ══ PANEL: HISTORY ════════════════════ -->
 <div class="tab-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">
-  <div class="filter-bar">
-    <input class="search-input" id="searchInput" placeholder="Search expenses…" oninput="filterExpenses()">
-    <div class="filter-chips-row" id="filterChipsRow">
-      <button class="f-chip active" data-filter="all" onclick="setPersonFilter('all')">All</button>
-    </div>
+  <div class="filter-bar" style="display:flex;gap:8px;margin-bottom:14px">
+    <input class="search-input" id="searchInput" placeholder="Search…" oninput="filterExpenses()" style="flex:1;min-height:44px">
+    <select id="filterPersonSelect" onchange="setPersonFilter(this.value)" style="min-height:44px;width:auto;padding-left:12px;padding-right:36px;min-width:110px;font-size:13px">
+      <option value="all">All</option>
+    </select>
   </div>
   <div class="card">
     <h3>📋 Expense History</h3>
@@ -1540,7 +1589,7 @@ function render(){
 
   // Confetti when everyone settles up
   const nowSettled = transfers.length===0 && expenses.filter(e=>e.category!=='Settlement').length>0;
-  if(nowSettled && !wasSettled){ launchConfetti(); haptic([50,100,50,100,200]); }
+  if(nowSettled && !wasSettled){ launchConfetti(); haptic(null,'success'); }
   wasSettled = nowSettled;
 
   if(currentTab==='mine') renderPersonalTab();
@@ -1613,7 +1662,7 @@ async function addExpense(){
     ? (currency==='INR' ? amount : amount*EXCHANGE_RATE)
     : (currency==='INR' ? amount/2.81 : amount);
 
-  if(!amount||amount<=0){ toast('Enter an amount.','error'); haptic([50,100,50]); return; }
+  if(!amount||amount<=0){ toast('Enter an amount.','error'); haptic(el('add'),'error'); return; }
   if(!description){ toast('Enter a description.','error'); return; }
   if(!paid_by){ toast('Select who paid.','error'); return; }
   if(!split_between.length){ toast('Select at least one person to split with.','error'); return; }
@@ -1647,7 +1696,7 @@ async function addExpense(){
     if(error){ toast('Could not save: '+error.message,'error'); return; }
     saveLastPayer(paid_by);
     toast(`${CAT_ICON[category]||'📦'} Added ✓`,'success');
-    haptic(10);
+    haptic(el('add'),'success');
     resetAddForm();
     switchTab('history');
   }
@@ -1985,7 +2034,17 @@ function renderDailyChart(){
 /* ══════════════════════════════════════════
    HAPTIC FEEDBACK
 ══════════════════════════════════════════ */
-function haptic(p=10){ if(navigator.vibrate) navigator.vibrate(p); }
+function haptic(elem, style='light'){
+  // iOS doesn't support vibrate — use CSS pulse animation instead
+  if(navigator.vibrate) navigator.vibrate(style==='light'?10:style==='success'?[10,50,10]:style==='error'?[50,100,50]:10);
+  // Visual pulse for all platforms
+  if(elem instanceof Element){
+    elem.classList.remove('haptic-pulse');
+    void elem.offsetWidth; // reflow
+    elem.classList.add('haptic-pulse');
+    elem.addEventListener('animationend',()=>elem.classList.remove('haptic-pulse'),{once:true});
+  }
+}
 
 /* ══════════════════════════════════════════
    CONFETTI  (canvas-based, no library)
@@ -2101,7 +2160,7 @@ window.addEventListener('offline',()=>{ isOnline=false; updateOnlineStatus(); to
 ══════════════════════════════════════════ */
 function setPersonFilter(person){
   filterPerson=person;
-  document.querySelectorAll('.f-chip').forEach(c=>c.classList.toggle('active',c.dataset.filter===person));
+  const sel=el('filterPersonSelect'); if(sel) sel.value=person;
   renderFilteredExpenses();
 }
 
@@ -2156,18 +2215,20 @@ function renderExpenseListItems(list){
 }
 
 function buildFilterChips(){
-  const row=el('filterChipsRow');
-  if(!row||!friends.length) return;
-  row.innerHTML=`<button class="f-chip${filterPerson==='all'?' active':''}" data-filter="all" onclick="setPersonFilter('all')">All</button>`
-    +friends.map(f=>`<button class="f-chip${filterPerson===f?' active':''}" data-filter="${safe(f)}" onclick="setPersonFilter('${safe(f)}')">${safe(f)}</button>`).join('');
+  const sel=el('filterPersonSelect');
+  if(!sel||!friends.length) return;
+  sel.innerHTML=`<option value="all">All</option>`
+    +friends.map(f=>`<option value="${safe(f)}"${filterPerson===f?' selected':''}>${safe(f)}</option>`).join('');
+  sel.value=filterPerson;
 }
 
 /* ══════════════════════════════════════════
    TRIP BUDGET
 ══════════════════════════════════════════ */
 function renderBudget(total){
-  if(!currentBudget||currentBudget<=0){ el('budgetSection').style.display='none'; return; }
-  el('budgetSection').style.display='block';
+  const bs=el('budgetSection'); if(!bs) return;
+  if(!currentBudget||currentBudget<=0){ bs.style.display='none'; return; }
+  bs.style.display='block';
   const pct=Math.min(total/currentBudget*100,100);
   const fill=el('budgetFill');
   fill.style.width=pct+'%';
