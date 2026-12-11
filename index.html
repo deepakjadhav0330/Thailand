@@ -251,8 +251,23 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 .btn-danger:hover{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.45)}
 .btn-copy{background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.22);color:var(--violet);margin-top:18px;font-size:14px}
 .btn-copy:hover{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.42);transform:translateY(-1px)}
-.btn-del{width:auto;min-height:30px;padding:5px 11px;font-size:11.5px;font-weight:700;background:rgba(251,113,133,.07);border:1px solid rgba(251,113,133,.2);color:#fda4af;border-radius:7px;float:right;margin-left:10px;transition:all .18s}
-.btn-del:hover{background:rgba(251,113,133,.16);border-color:rgba(251,113,133,.42)}
+/* Swipe-to-delete wrapper */
+.exp-wrapper{position:relative;overflow:hidden}
+.exp-wrapper .exp-item{
+  position:relative;z-index:1;
+  background:rgba(10,18,36,.98);  /* solid bg so delete action peeks out behind */
+  transform:translateX(0);
+}
+/* Delete action revealed on swipe */
+.swipe-delete-action{
+  position:absolute;top:0;right:0;bottom:0;width:80px;
+  background:var(--rose);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;
+}
+.swipe-delete-action:active{background:#d01030}
+.swipe-delete-action .sd-icon{font-size:18px;line-height:1}
 .btn-sm{min-height:38px;font-size:13px;padding:9px 16px}
 
 /* ══════════════════════════════════════════
@@ -498,8 +513,8 @@ input.amount-big::placeholder{font-size:26px;opacity:.25;letter-spacing:0}
 .btn-mark-paid:hover{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.45)}
 
 /* Settlement entries in history */
-.exp-item.is-settlement{opacity:.72}
-.exp-item.is-settlement .exp-desc{font-style:italic;color:var(--muted2)}
+.exp-wrapper.is-settlement{opacity:.72}
+.exp-wrapper.is-settlement .exp-desc{font-style:italic;color:var(--muted2)}
 
 /* xfer-row with mark paid */
 .xfer-with-action{border-bottom:1px solid rgba(255,255,255,.06);padding-bottom:12px;margin-bottom:0}
@@ -1525,7 +1540,8 @@ function render(){
         const isRecent = Date.now()-new Date(e.created_at).getTime()<10*60*1000;
         const canEdit  = (isAdmin||isCoAdmin||isRecent) && !isSettlement && !viewingArchive;
         const editBtn  = canEdit?`<button class="btn-edit" onclick="startEdit(${e.id})">✏️</button>`:'';
-        const delBtn   = (isAdmin||isCoAdmin)&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
+        const canSwipe = (isAdmin||isCoAdmin) && !isSettlement && !viewingArchive;
+        const swipeAction = canSwipe?`<div class="swipe-delete-action" onclick="confirmDeleteSwipe(${Number(e.id)})"><span class="sd-icon">🗑️</span>Delete</div>`:'';
         let amtLine,subLine;
         if(tripCurrency==='INR'){
           // INR trip: amount IS in rupees, show directly
@@ -1540,10 +1556,12 @@ function render(){
           subLine=`≈ ${moneyINR(Number(e.amount))}`;
         }
         const ts=e.created_at?relativeTime(e.created_at):'';
-        html+=`<div class="exp-item${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
+        html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" data-id="${e.id}" style="animation-delay:${idx*.04}s">
+          ${swipeAction}
+          <div class="exp-item">
           <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
           <div class="exp-body">
-            ${delBtn}${editBtn}
+            ${editBtn}
             <div class="exp-desc">${safe(e.description||e.category||'Expense')}</div>
             <div class="exp-meta">
               <span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>
@@ -1552,11 +1570,13 @@ function render(){
             ${ts?`<div class="exp-time">${safe(ts)}</div>`:''}
           </div>
           <div class="exp-right"><div class="exp-amount">${amtLine}</div><div class="exp-amount-sub">${subLine}</div></div>
+          </div>
         </div>`;
         idx++;
       });
     });
     el('expenses').innerHTML=html;
+    openSwipeItem = null; // reset swipe state on rebuild
     requestAnimationFrame(()=>addSwipeToDelete(el('expenses')));
   }
 
@@ -2221,16 +2241,20 @@ function renderExpenseListItems(list){
       const isRecent=Date.now()-new Date(e.created_at).getTime()<10*60*1000;
       const canEdit=(isAdmin||isCoAdmin||isRecent)&&!isSettlement&&!viewingArchive;
       const editBtn=canEdit?`<button class="btn-edit" onclick="startEdit(${e.id})">✏️</button>`:'';
-      const delBtn=(isAdmin||isCoAdmin)&&!viewingArchive?`<button class="btn-del" onclick="deleteExpense(${Number(e.id)})">✕</button>`:'';
+      const canSwipe=(isAdmin||isCoAdmin)&&!isSettlement&&!viewingArchive;
+      const swipeAction=canSwipe?`<div class="swipe-delete-action" onclick="confirmDeleteSwipe(${Number(e.id)})"><span class="sd-icon">🗑️</span>Delete</div>`:'';
       let amtLine,subLine;
       if(tripCurrency==='INR'){const rupees=e.currency==='INR'&&e.original_amount!=null?Number(e.original_amount):Number(e.amount);amtLine='₹'+rupees.toLocaleString('en-IN',{maximumFractionDigits:2});subLine='';}
       else if(e.currency==='INR'&&e.original_amount!=null){amtLine=`₹${Number(e.original_amount).toLocaleString('en-IN',{maximumFractionDigits:2})}`;subLine=`≈ ${money(Number(e.amount))}`; }
       else{amtLine=money(Number(e.amount));subLine=`≈ ${moneyINR(Number(e.amount))}`;}
       const ts=e.created_at?relativeTime(e.created_at):'';
-      html+=`<div class="exp-item${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
+      html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" data-id="${e.id}" style="animation-delay:${idx*.04}s">
+        ${swipeAction}
+        <div class="exp-item">
         <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
-        <div class="exp-body">${delBtn}${editBtn}<div class="exp-desc">${safe(e.description||e.category||'Expense')}</div><div class="exp-meta"><span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>${split.map(p=>`<span class="mbadge mbadge-${pClass(p)}">${safe(p)}</span>`).join('')}</div>${ts?`<div class="exp-time">${safe(ts)}</div>`:''}</div>
+        <div class="exp-body">${editBtn}<div class="exp-desc">${safe(e.description||e.category||'Expense')}</div><div class="exp-meta"><span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>${split.map(p=>`<span class="mbadge mbadge-${pClass(p)}">${safe(p)}</span>`).join('')}</div>${ts?`<div class="exp-time">${safe(ts)}</div>`:''}</div>
         <div class="exp-right"><div class="exp-amount">${amtLine}</div><div class="exp-amount-sub">${subLine}</div></div>
+        </div>
       </div>`;
       idx++;
     });
@@ -2279,34 +2303,88 @@ async function saveBudget(){
 
 /* ══════════════════════════════════════════
    SWIPE TO DELETE  (admin/co-admin only)
+   iOS-style: item slides left, delete button
+   revealed in the gap behind it.
 ══════════════════════════════════════════ */
+let openSwipeItem = null; // the currently-revealed .exp-item
+
+function closeOpenSwipe(){
+  if(!openSwipeItem) return;
+  if(document.body.contains(openSwipeItem)){
+    openSwipeItem.style.transition='transform .22s ease';
+    openSwipeItem.style.transform='translateX(0)';
+  }
+  openSwipeItem = null;
+}
+
+function confirmDeleteSwipe(id){
+  closeOpenSwipe();
+  deleteExpense(id);
+}
+
 function addSwipeToDelete(container){
-  if(!isAdmin&&!isCoAdmin) return;
-  container.querySelectorAll('.exp-item:not(.is-settlement)').forEach(item=>{
-    let startX=0,startY=0,dragging=false;
-    item.addEventListener('touchstart',e=>{
-      startX=e.touches[0].clientX; startY=e.touches[0].clientY; dragging=false;
+  if(!isAdmin && !isCoAdmin) return;
+
+  const REVEAL = 80;   // px — delete button width
+  const FULL   = 220;  // px — full-swipe threshold → instant delete
+
+  container.querySelectorAll('.exp-wrapper:not(.is-settlement)').forEach(wrapper=>{
+    const item = wrapper.querySelector('.exp-item');
+    if(!item || !wrapper.querySelector('.swipe-delete-action')) return;
+
+    let startX=0, startY=0, baseX=0, dragging=false, isOpen=false;
+
+    item.addEventListener('touchstart', e=>{
+      // Close any other open item first
+      if(openSwipeItem && openSwipeItem !== item) closeOpenSwipe();
+      startX   = e.touches[0].clientX;
+      startY   = e.touches[0].clientY;
+      baseX    = isOpen ? -REVEAL : 0;
+      dragging = false;
+      item.style.transition = 'none';
     },{passive:true});
-    item.addEventListener('touchmove',e=>{
-      const dx=e.touches[0].clientX-startX;
-      const dy=Math.abs(e.touches[0].clientY-startY);
-      if(!dragging&&Math.abs(dx)<8&&dy<8) return;
-      if(dx<0&&dy<Math.abs(dx)){
-        dragging=true;
-        const t=Math.max(dx,-120);
-        item.style.cssText=`transform:translateX(${t}px);transition:none;background:rgba(239,68,68,${Math.min(-t/120,.22)})`;
+
+    item.addEventListener('touchmove', e=>{
+      const dx = e.touches[0].clientX - startX;
+      const dy = Math.abs(e.touches[0].clientY - startY);
+      if(!dragging && Math.abs(dx)<5 && dy<5) return;
+      if(!dragging && dy > Math.abs(dx)) return; // vertical scroll wins
+      dragging = true;
+
+      let nx = Math.min(0, Math.max(-FULL, baseX + dx));
+      // Soft resistance once past the reveal point
+      if(nx < -REVEAL){
+        const over = -(nx + REVEAL);
+        nx = -(REVEAL + over * 0.22);
       }
+      item.style.transform = `translateX(${nx}px)`;
     },{passive:true});
-    item.addEventListener('touchend',e=>{
-      if(!dragging) return;
-      const dx=e.changedTouches[0].clientX-startX;
-      item.style.transition='all .22s ease';
-      if(dx<-70){
-        const btn=item.querySelector('.btn-del');
-        if(btn){ item.style.cssText='transform:translateX(-110%);opacity:0;transition:all .22s ease'; setTimeout(()=>btn.click(),220); }
-        else { item.style.cssText='transform:translateX(0);background:'; }
+
+    item.addEventListener('touchend', e=>{
+      if(!dragging){
+        // Tap on open item → close it
+        if(isOpen){ closeOpenSwipe(); isOpen=false; }
+        return;
+      }
+      const totalX = baseX + (e.changedTouches[0].clientX - startX);
+      item.style.transition = 'transform .26s cubic-bezier(.34,1.56,.64,1)';
+
+      if(totalX < -(FULL * 0.6)){
+        // Full swipe → delete immediately (fly out)
+        item.style.transition = 'transform .28s ease, opacity .22s';
+        item.style.transform  = 'translateX(-110%)';
+        item.style.opacity    = '0';
+        isOpen = false; openSwipeItem = null;
+        setTimeout(()=>confirmDeleteSwipe(Number(wrapper.dataset.id)), 300);
+      } else if(totalX < -(REVEAL * 0.45)){
+        // Snap open — reveal delete button
+        item.style.transform = `translateX(${-REVEAL}px)`;
+        isOpen = true; openSwipeItem = item;
       } else {
-        item.style.cssText='transform:translateX(0);background:;transition:all .22s ease';
+        // Snap closed
+        item.style.transform = 'translateX(0)';
+        isOpen = false;
+        if(openSwipeItem === item) openSwipeItem = null;
       }
     });
   });
