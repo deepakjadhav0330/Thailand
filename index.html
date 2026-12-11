@@ -2384,16 +2384,12 @@ function addSwipeToDelete(container){
       const totalX = baseX + (e.changedTouches[0].clientX - startX);
       sled.style.transition = 'transform .26s cubic-bezier(.34,1.56,.64,1)';
 
-      if(totalX < -(FULL * 0.6)){
-        sled.style.transition = 'transform .28s ease, opacity .22s';
-        sled.style.transform  = 'translateX(-110%)';
-        sled.style.opacity    = '0';
-        isOpen = false; openSwipeItem = null;
-        setTimeout(()=>confirmDeleteSwipe(Number(sled.dataset.id)), 300);
-      } else if(totalX < -(REVEAL * 0.45)){
+      if(totalX < -(REVEAL * 0.45)){
+        // Snap open — delete button revealed, user must tap to confirm
         sled.style.transform = `translateX(${-REVEAL}px)`;
         isOpen = true; openSwipeItem = sled;
       } else {
+        // Snap closed
         sled.style.transform = 'translateX(0)';
         isOpen = false;
         if(openSwipeItem === sled) openSwipeItem = null;
