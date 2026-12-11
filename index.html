@@ -251,24 +251,37 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 .btn-danger:hover{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.45)}
 .btn-copy{background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.22);color:var(--violet);margin-top:18px;font-size:14px}
 .btn-copy:hover{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.42);transform:translateY(-1px)}
-/* Swipe-to-delete wrapper */
+/* ── Swipe-to-delete  (sled approach) ──────────────────────
+   .exp-wrapper   clips overflow, handles touch
+   .exp-sled      flex container 100%+80px wide, this slides
+   .exp-item      flex:1, occupies wrapper width (no bg change)
+   .swipe-delete-action  in-flow flex item, 80px wide
+──────────────────────────────────────────────────────────── */
 .exp-wrapper{
   position:relative;overflow:hidden;
-  transform:translateZ(0); /* iOS Safari fix: forces GPU compositing so child transforms render */
   touch-action:pan-y;
+  /* border instead of exp-item so it moves with the sled */
+  border-bottom:1px solid rgba(255,255,255,.06);
 }
-.exp-wrapper .exp-item{
-  position:relative;z-index:2;
+.exp-wrapper:last-child{border-bottom:0}
+/* sled: wider than wrapper so button lives off-screen to the right */
+.exp-sled{
+  display:flex;
+  width:calc(100% + 80px);
+  transform:translateX(0);
   will-change:transform;
-  /* Match card interior gradient exactly — identical to transparent, no box effect */
-  background:linear-gradient(135deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),#05101f;
 }
-/* Delete action revealed on swipe */
+/* item takes exactly the wrapper's visible width */
+.exp-sled>.exp-item{
+  flex:1;min-width:0;
+  border-bottom:none; /* border is on wrapper now */
+}
+/* delete action: in-flow, naturally off-screen until sled slides */
 .swipe-delete-action{
-  position:absolute;top:0;right:0;bottom:0;width:80px;
-  background:var(--rose);
+  flex:0 0 80px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:4px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.3px;
+  gap:4px;background:var(--rose);color:#fff;
+  font-size:11px;font-weight:800;letter-spacing:.3px;
   cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;
 }
 .swipe-delete-action:active{background:#d01030}
@@ -1561,8 +1574,8 @@ function render(){
           subLine=`≈ ${moneyINR(Number(e.amount))}`;
         }
         const ts=e.created_at?relativeTime(e.created_at):'';
-        html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" data-id="${e.id}" style="animation-delay:${idx*.04}s">
-          ${swipeAction}
+        html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
+          <div class="exp-sled" data-id="${e.id}">
           <div class="exp-item">
           <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
           <div class="exp-body">
@@ -1575,6 +1588,8 @@ function render(){
             ${ts?`<div class="exp-time">${safe(ts)}</div>`:''}
           </div>
           <div class="exp-right"><div class="exp-amount">${amtLine}</div><div class="exp-amount-sub">${subLine}</div></div>
+          </div>
+          ${swipeAction}
           </div>
         </div>`;
         idx++;
@@ -2253,12 +2268,14 @@ function renderExpenseListItems(list){
       else if(e.currency==='INR'&&e.original_amount!=null){amtLine=`₹${Number(e.original_amount).toLocaleString('en-IN',{maximumFractionDigits:2})}`;subLine=`≈ ${money(Number(e.amount))}`; }
       else{amtLine=money(Number(e.amount));subLine=`≈ ${moneyINR(Number(e.amount))}`;}
       const ts=e.created_at?relativeTime(e.created_at):'';
-      html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" data-id="${e.id}" style="animation-delay:${idx*.04}s">
-        ${swipeAction}
+      html+=`<div class="exp-wrapper${isSettlement?' is-settlement':''}" style="animation-delay:${idx*.04}s">
+        <div class="exp-sled" data-id="${e.id}">
         <div class="exp-item">
         <div class="exp-left"><div class="cat-bar" style="background:${catColor}"></div><span class="exp-icon">${catIcon}</span></div>
         <div class="exp-body">${editBtn}<div class="exp-desc">${safe(e.description||e.category||'Expense')}</div><div class="exp-meta"><span class="mbadge mbadge-${pCls}">${safe(e.paid_by)} paid</span>${split.map(p=>`<span class="mbadge mbadge-${pClass(p)}">${safe(p)}</span>`).join('')}</div>${ts?`<div class="exp-time">${safe(ts)}</div>`:''}</div>
         <div class="exp-right"><div class="exp-amount">${amtLine}</div><div class="exp-amount-sub">${subLine}</div></div>
+        </div>
+        ${swipeAction}
         </div>
       </div>`;
       idx++;
@@ -2321,7 +2338,6 @@ function closeOpenSwipe(){
   }
   openSwipeItem = null;
 }
-
 function confirmDeleteSwipe(id){
   closeOpenSwipe();
   deleteExpense(id);
@@ -2330,67 +2346,57 @@ function confirmDeleteSwipe(id){
 function addSwipeToDelete(container){
   if(!isAdmin && !isCoAdmin) return;
 
-  const REVEAL = 80;   // px — delete button width
-  const FULL   = 220;  // px — full-swipe threshold → instant delete
+  const REVEAL = 80;
+  const FULL   = 220;
 
   container.querySelectorAll('.exp-wrapper:not(.is-settlement)').forEach(wrapper=>{
-    const item = wrapper.querySelector('.exp-item');
-    if(!item || !wrapper.querySelector('.swipe-delete-action')) return;
+    const sled = wrapper.querySelector('.exp-sled');
+    if(!sled || !sled.querySelector('.swipe-delete-action')) return;
 
     let startX=0, startY=0, baseX=0, dragging=false, isOpen=false;
 
-    // ── Attach to WRAPPER (more reliable than item on iOS) ──────────
     wrapper.addEventListener('touchstart', e=>{
-      if(openSwipeItem && openSwipeItem !== item) closeOpenSwipe();
+      if(openSwipeItem && openSwipeItem !== sled) closeOpenSwipe();
       startX   = e.touches[0].clientX;
       startY   = e.touches[0].clientY;
       baseX    = isOpen ? -REVEAL : 0;
       dragging = false;
-      item.style.transition = 'none';
+      sled.style.transition = 'none';
     },{passive:true});
 
     wrapper.addEventListener('touchmove', e=>{
       const dx = e.touches[0].clientX - startX;
       const dy = Math.abs(e.touches[0].clientY - startY);
-      // Ignore until we know direction; vertical scroll wins
       if(!dragging && Math.abs(dx)<6 && dy<6) return;
       if(!dragging && dy > Math.abs(dx) * 1.2) return;
       dragging = true;
-      // Clamp: can't go right of 0 or left past FULL
       let nx = Math.min(0, Math.max(-FULL, baseX + dx));
-      // Soft resistance once past REVEAL
       if(nx < -REVEAL){
-        const over = -(nx + REVEAL);
-        nx = -(REVEAL + over * 0.20);
+        nx = -(REVEAL + (-(nx+REVEAL)) * 0.20);
       }
-      item.style.transform = `translateX(${nx}px)`;
+      sled.style.transform = `translateX(${nx}px)`;
     },{passive:true});
 
     wrapper.addEventListener('touchend', e=>{
       if(!dragging){
-        // Tap on open item → close
-        if(isOpen){ closeOpenSwipe(); isOpen=false; }
-        return;
+        if(isOpen){ closeOpenSwipe(); isOpen=false; } return;
       }
       const totalX = baseX + (e.changedTouches[0].clientX - startX);
-      item.style.transition = 'transform .26s cubic-bezier(.34,1.56,.64,1)';
+      sled.style.transition = 'transform .26s cubic-bezier(.34,1.56,.64,1)';
 
       if(totalX < -(FULL * 0.6)){
-        // Full swipe → fly out + delete
-        item.style.transition = 'transform .28s ease, opacity .22s';
-        item.style.transform  = 'translateX(-110%)';
-        item.style.opacity    = '0';
+        sled.style.transition = 'transform .28s ease, opacity .22s';
+        sled.style.transform  = 'translateX(-110%)';
+        sled.style.opacity    = '0';
         isOpen = false; openSwipeItem = null;
-        setTimeout(()=>confirmDeleteSwipe(Number(wrapper.dataset.id)), 300);
+        setTimeout(()=>confirmDeleteSwipe(Number(sled.dataset.id)), 300);
       } else if(totalX < -(REVEAL * 0.45)){
-        // Snap open — delete button revealed
-        item.style.transform = `translateX(${-REVEAL}px)`;
-        isOpen = true; openSwipeItem = item;
+        sled.style.transform = `translateX(${-REVEAL}px)`;
+        isOpen = true; openSwipeItem = sled;
       } else {
-        // Snap closed
-        item.style.transform = 'translateX(0)';
+        sled.style.transform = 'translateX(0)';
         isOpen = false;
-        if(openSwipeItem === item) openSwipeItem = null;
+        if(openSwipeItem === sled) openSwipeItem = null;
       }
     });
   });
