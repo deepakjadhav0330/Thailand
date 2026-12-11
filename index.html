@@ -1443,7 +1443,7 @@ function updateSplitPreview(){
   if(!amtVal||amtVal<=0||!checked.length){ preview.style.display='none'; return; }
   const amtBase = tripCurrency==='INR'
     ? (cur==='INR' ? amtVal : amtVal*EXCHANGE_RATE)
-    : (cur==='INR' ? amtVal/2.81 : amtVal);
+    : (cur==='INR' ? amtVal/EXCHANGE_RATE : amtVal);
   const perHead = amtBase / checked.length;
   el('spMain').textContent = `Each pays ${money(perHead)}${tripCurrency!=='INR'?'  (≈ '+moneyINR(perHead)+')':''}`;
   el('spSub').textContent  = checked.length<=2
@@ -1484,7 +1484,7 @@ function dayKey(iso){
 function render(){
   const total = expenses.reduce((s,e)=>s+Number(e.amount),0);
   countUp(el('total'),total);
-  el('rateDisplay').textContent='2.81';
+  el('rateDisplay').textContent=EXCHANGE_RATE;
   if(tripCurrency==='INR'){
     el('inr').style.display='none';
     el('heroRate').style.display='none';
@@ -1557,6 +1557,7 @@ function render(){
       });
     });
     el('expenses').innerHTML=html;
+    requestAnimationFrame(()=>addSwipeToDelete(el('expenses')));
   }
 
   // Balances
@@ -1674,7 +1675,7 @@ async function addExpense(){
   const original_amount = amount;
   const amountToStore = tripCurrency==='INR'
     ? (currency==='INR' ? amount : amount*EXCHANGE_RATE)
-    : (currency==='INR' ? amount/2.81 : amount);
+    : (currency==='INR' ? amount/EXCHANGE_RATE : amount);
 
   if(!amount||amount<=0){ toast('Enter an amount.','error'); haptic(el('add'),'error'); return; }
   if(!description){ toast('Enter a description.','error'); return; }
@@ -1688,7 +1689,7 @@ async function addExpense(){
     q.push({description,amount:amountToStore,original_amount,currency,paid_by,split_between,category,trip_id:currentTripId});
     localStorage.setItem(qKey,JSON.stringify(q));
     toast('Saved offline ☁️ — will sync when reconnected','info',5000);
-    haptic(10); resetAddForm(); switchTab('history'); return;
+    haptic(null,'light'); resetAddForm(); switchTab('history'); return;
   }
 
   busy=true; el('add').disabled=true;
