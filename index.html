@@ -254,13 +254,14 @@ button{width:100%;min-height:50px;padding:13px 22px;border-radius:var(--r-sm);bo
 /* Swipe-to-delete wrapper */
 .exp-wrapper{
   position:relative;overflow:hidden;
-  touch-action:pan-y; /* tell browser: vertical=scroll, horizontal=JS */
+  transform:translateZ(0); /* iOS Safari fix: forces GPU compositing so child transforms render */
+  touch-action:pan-y;
 }
 .exp-wrapper .exp-item{
-  position:relative;z-index:1;
-  background:#0a1526;    /* solid bg to cover delete action underneath */
-  will-change:transform; /* GPU layer for smooth animation */
-  transform:translateX(0);
+  position:relative;z-index:2;
+  will-change:transform;
+  /* Match card interior gradient exactly — identical to transparent, no box effect */
+  background:linear-gradient(135deg,rgba(255,255,255,.055),rgba(255,255,255,.015)),#05101f;
 }
 /* Delete action revealed on swipe */
 .swipe-delete-action{
